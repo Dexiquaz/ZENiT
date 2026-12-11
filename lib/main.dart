@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/widget_bridge_service.dart';
@@ -19,9 +20,9 @@ import 'features/todo/views/todo_view.dart';
 import 'features/todo/models/task_model.dart';
 import 'features/todo/providers/todo_provider.dart';
 import 'features/calendar_journal/views/calendar_journal_view.dart';
-import 'features/notes_shopping/views/notes_shopping_view.dart';
 import 'features/pro/views/pro_view.dart';
 import 'features/onboarding/views/onboarding_view.dart';
+import 'features/more/views/more_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,31 +62,31 @@ final routerProvider = Provider<GoRouter>((ref) {
           return AppShell(navigationShell: navigationShell);
         },
         branches: [
-          // 0: Dashboard
+          // 0: Today
           StatefulShellBranch(
             routes: [
               GoRoute(path: '/', builder: (_, __) => const DashboardView()),
             ],
           ),
-          // 1: Focus (Zen Mode)
+          // 1: Tasks
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/tasks', builder: (_, __) => const TodoView()),
+            ],
+          ),
+          // 2: Focus (Zen Mode)
           StatefulShellBranch(
             routes: [
               GoRoute(path: '/focus', builder: (_, __) => const ZenModeView()),
             ],
           ),
-          // 2: Habits
+          // 3: Habits
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/habits',
                 builder: (_, __) => const HabitTrackerView(),
               ),
-            ],
-          ),
-          // 3: Tasks
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/tasks', builder: (_, __) => const TodoView()),
             ],
           ),
           // 4: Calendar & Journal
@@ -97,39 +98,53 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          // 5: Notes & Shopping
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/notes',
-                builder: (_, __) => const NotesShoppingView(),
-              ),
-            ],
-          ),
-          // 6: Settings
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/settings',
-                builder: (_, __) => const SettingsView(),
-              ),
-            ],
-          ),
-          // 7: Pro
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/pro', builder: (_, __) => const ProView()),
-            ],
-          ),
         ],
       ),
 
+      GoRoute(
+        path: '/more',
+        builder: (context, state) => Scaffold(
+          appBar: AppBar(
+            title: const Text('MORE'),
+            leading: BackButton(onPressed: () => context.pop()),
+          ),
+          body: const MoreView(),
+        ),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => Scaffold(
+          appBar: AppBar(
+            title: const Text('SETTINGS'),
+            leading: BackButton(onPressed: () => context.pop()),
+          ),
+          body: const SettingsView(),
+        ),
+      ),
+      GoRoute(
+        path: '/pro',
+        builder: (context, state) => Scaffold(
+          appBar: AppBar(
+            title: const Text('ZENiT PRO'),
+            leading: BackButton(onPressed: () => context.pop()),
+          ),
+          body: const ProView(),
+        ),
+      ),
       GoRoute(
         path: '/upgrade',
         builder: (context, state) => Scaffold(
           appBar: AppBar(
             title: const Text('UPGRADE TO PRO'),
-            leading: BackButton(onPressed: () => context.pop()),
+            leading: BackButton(
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/');
+                }
+              },
+            ),
           ),
           body: const ProView(),
         ),
@@ -150,6 +165,8 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
   ProviderSubscription<ZenTimerState>? _focusSubscription;
   ProviderSubscription<AsyncValue<List<Task>>>? _taskSubscription;
   ProviderSubscription<AsyncValue<bool>>? _proSubscription;
+  StreamSubscription<Uri?>? _widgetClickSubscription;
+  Timer? _playOwnershipTimer;
 
   @override
   void initState() {
@@ -157,7 +174,8 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
     WidgetsBinding.instance.addObserver(this);
 
     if (Platform.isAndroid || Platform.isIOS) {
-      unawaited(ref.read(proAccessProvider.notifier).reconcileEntitlement());
+      unawaited(_reconcileEntitlementAndSyncWidgets());
+      if (Platform.isAndroid) _startPlayOwnershipTimer();
 
       _focusSubscription = ref.listenManual<ZenTimerState>(
         zenTimerProvider,
@@ -176,6 +194,29 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
         (_, __) => _syncWidgets(),
         fireImmediately: true,
       );
+
+      _widgetClickSubscription = HomeWidget.widgetClicked.listen((uri) {
+        _handleWidgetUri(uri);
+      });
+
+      unawaited(
+        HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
+          if (uri != null) {
+            _handleWidgetUri(uri);
+          }
+        }),
+      );
+    }
+  }
+
+  void _handleWidgetUri(Uri? uri) {
+    if (uri == null) return;
+    final path = uri.path.isNotEmpty
+        ? uri.path
+        : (uri.host.isNotEmpty ? '/${uri.host}' : null);
+
+    if (path != null && path.isNotEmpty) {
+      ref.read(routerProvider).go(path);
     }
   }
 
@@ -185,6 +226,8 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
     _focusSubscription?.close();
     _taskSubscription?.close();
     _proSubscription?.close();
+    _widgetClickSubscription?.cancel();
+    _playOwnershipTimer?.cancel();
     super.dispose();
   }
 
@@ -195,9 +238,23 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
     }
 
     if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(proAccessProvider.notifier).reconcileEntitlement());
-      unawaited(_syncWidgets());
+      if (Platform.isAndroid) _startPlayOwnershipTimer();
+      unawaited(_reconcileEntitlementAndSyncWidgets());
+    } else {
+      _playOwnershipTimer?.cancel();
     }
+  }
+
+  void _startPlayOwnershipTimer() {
+    _playOwnershipTimer?.cancel();
+    _playOwnershipTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      unawaited(ref.read(proAccessProvider.notifier).reconcileEntitlement());
+    });
+  }
+
+  Future<void> _reconcileEntitlementAndSyncWidgets() async {
+    await ref.read(proAccessProvider.notifier).reconcileEntitlement();
+    await _syncWidgets();
   }
 
   Future<void> _syncWidgets() async {
@@ -215,8 +272,10 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
         focusState: focusState,
         tasks: tasks,
       );
-    } catch (_) {
-      await WidgetBridgeService.syncLockedState(canUseWidgets: false);
+    } catch (error, stackTrace) {
+      // A transient read/write failure must not revoke Pro in the widget's
+      // persisted state. Leave the last successfully published snapshot intact.
+      debugPrint('Could not sync widgets: $error\n$stackTrace');
     }
   }
 
@@ -235,12 +294,14 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
           routerConfig: ref.watch(routerProvider),
         );
       },
-      loading: () => const MaterialApp(
+      loading: () => MaterialApp(
         debugShowCheckedModeBanner: false,
-        home: Scaffold(body: Center(child: CircularProgressIndicator())),
+        theme: AppTheme.premiumDark,
+        home: const Scaffold(body: Center(child: CircularProgressIndicator())),
       ),
       error: (e, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
+        theme: AppTheme.premiumDark,
         home: Scaffold(
           body: Center(
             child: Padding(

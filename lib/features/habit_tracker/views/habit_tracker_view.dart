@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/module_bottom_action.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/providers/pro_access_provider.dart';
@@ -21,30 +22,23 @@ class HabitTrackerView extends ConsumerWidget {
     final canCreateHabit = habitGateDecision.allowed;
 
     return Scaffold(
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: SizedBox(
-        width: MediaQuery.of(context).size.width - 48,
-        height: 50,
-        child: FloatingActionButton.extended(
-          onPressed: canCreateHabit
-              ? () {
-                  showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    builder: (context) => const AddHabitDialog(),
-                  );
-                }
-              : () => context.push('/upgrade'),
-          label: const Text('NEW HABIT'),
-          icon: Icon(
-            canCreateHabit ? Icons.add : Icons.workspace_premium_outlined,
-          ),
-        ),
+      bottomNavigationBar: ModuleBottomAction(
+        onPressed: canCreateHabit
+            ? () {
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  builder: (context) => const AddHabitDialog(),
+                );
+              }
+            : () => context.push('/upgrade'),
+        label: 'NEW HABIT',
+        icon: canCreateHabit ? Icons.add : Icons.workspace_premium_outlined,
       ),
       body: habitState.when(
         data: (habits) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 104),
+          padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -92,12 +86,15 @@ class HabitTrackerView extends ConsumerWidget {
 
   Widget _buildSummaryHeader(BuildContext context, List<Habit> habits) {
     final today = DateTime.now();
+    final tYear = today.year;
+    final tMonth = today.month;
+    final tDay = today.day;
     int completedToday = habits.where((h) {
       return h.completionDates.any(
         (d) =>
-            d.year == today.year &&
-            d.month == today.month &&
-            d.day == today.day,
+            d.year == tYear &&
+            d.month == tMonth &&
+            d.day == tDay,
       );
     }).length;
 
@@ -135,9 +132,12 @@ class _HabitCardState extends ConsumerState<_HabitCard> {
   @override
   Widget build(BuildContext context) {
     final today = DateTime.now();
+    final tYear = today.year;
+    final tMonth = today.month;
+    final tDay = today.day;
     final isCompletedToday = widget.habit.completionDates.any(
       (d) =>
-          d.year == today.year && d.month == today.month && d.day == today.day,
+          d.year == tYear && d.month == tMonth && d.day == tDay,
     );
 
     return Card(

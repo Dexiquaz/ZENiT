@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 
@@ -8,6 +9,13 @@ import '../../features/zen_mode/models/focus_session.dart';
 import '../../features/zen_mode/providers/zen_mode_provider.dart';
 
 class WidgetBridgeService {
+  // Each sync writes several independent widget fields. Keep a single writer so
+  // an older locked snapshot cannot finish after a newer Pro snapshot.
+  static Future<void> _pendingSync = Future<void>.value();
+
+  @visibleForTesting
+  static bool? supportsWidgetsOverride;
+
   static const _appGroupId = 'group.com.zenit.app';
 
   static const _focusWidgetQualifiedName =
@@ -50,50 +58,62 @@ class WidgetBridgeService {
     }
   }
 
-  static bool get _supportsWidgets => Platform.isAndroid || Platform.isIOS;
+  static bool get _supportsWidgets =>
+      supportsWidgetsOverride ?? (Platform.isAndroid || Platform.isIOS);
 
   static Future<void> syncFromState({
     required bool canUseWidgets,
     required ZenTimerState focusState,
     required List<Task> tasks,
-  }) async {
+  }) {
     if (!_supportsWidgets) {
-      return;
+      return Future<void>.value();
     }
 
-    try {
-      if (!canUseWidgets) {
-        await _writeLockedPayload();
+    return _enqueueSync(() async {
+      try {
+        if (!canUseWidgets) {
+          await _writeLockedPayload();
+        } else {
+          await _writeUnlockedPayload(focusState: focusState, tasks: tasks);
+        }
         await _refreshWidgets();
+      } on MissingPluginException {
+        return;
+      } on PlatformException {
         return;
       }
-
-      await _writeUnlockedPayload(focusState: focusState, tasks: tasks);
-      await _refreshWidgets();
-    } on MissingPluginException {
-      return;
-    } on PlatformException {
-      return;
-    }
+    });
   }
 
-  static Future<void> syncLockedState({required bool canUseWidgets}) async {
+  static Future<void> syncLockedState({required bool canUseWidgets}) {
     if (canUseWidgets) {
-      return;
+      return Future<void>.value();
     }
 
     if (!_supportsWidgets) {
-      return;
+      return Future<void>.value();
     }
 
-    try {
-      await _writeLockedPayload();
-      await _refreshWidgets();
-    } on MissingPluginException {
-      return;
-    } on PlatformException {
-      return;
-    }
+    return _enqueueSync(() async {
+      try {
+        await _writeLockedPayload();
+        await _refreshWidgets();
+      } on MissingPluginException {
+        return;
+      } on PlatformException {
+        return;
+      }
+    });
+  }
+
+  static Future<void> _enqueueSync(Future<void> Function() sync) {
+    final next = _pendingSync.then<void>(
+      (_) => sync(),
+      onError: (Object _, StackTrace __) => sync(),
+    );
+    _pendingSync = next;
+    return next;
   }
 
   static Future<void> _writeLockedPayload() async {
@@ -125,13 +145,17 @@ class WidgetBridgeService {
         ? (isBreak ? 'BREAK' : 'RUNNING')
         : (focusState.isIdle ? 'READY' : 'PAUSED');
 
-    final taskLabel = focusState.linkedTaskTitle != null &&
+    final taskLabel =
+        focusState.linkedTaskTitle != null &&
             focusState.linkedTaskTitle!.isNotEmpty
         ? focusState.linkedTaskTitle!
         : (isRunning ? 'Focus session active' : 'Tap to start focus sprint');
 
     await HomeWidget.saveWidgetData<String>(_focusTitleKey, 'ZENiT FOCUS');
-    await HomeWidget.saveWidgetData<String>(_focusTimeKey, focusState.timeLabel);
+    await HomeWidget.saveWidgetData<String>(
+      _focusTimeKey,
+      focusState.timeLabel,
+    );
     await HomeWidget.saveWidgetData<String>(_focusTaskKey, taskLabel);
     await HomeWidget.saveWidgetData<String>(_focusStatusKey, status);
     await HomeWidget.saveWidgetData<String>(_focusBodyKey, '');
