@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -190,7 +191,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     context,
                     title: 'Delete All Data',
                     subtitle:
-                        'Permanently erase tasks, habits, notes, shopping items, and journal entries.',
+                        'Permanently erase tasks, habits, focus sessions, and journal entries.',
                     icon: Icons.delete_forever_outlined,
                     onTap: () => _confirmDeleteAllData(context, ref),
                   ),
@@ -233,30 +234,100 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader(context, 'SYSTEM'),
-            const SizedBox(height: 16),
-            Card(
-              child: Column(
-                children: [
-                  _buildListTile(
-                    context,
-                    title: 'Version',
-                    subtitle: _appVersion.isEmpty ? 'Loading...' : _appVersion,
-                    icon: Icons.info_outline,
-                  ),
-                ],
+            if (kDebugMode) ...[
+              _buildSectionHeader(context, 'DEVELOPER OPTIONS'),
+              const SizedBox(height: 16),
+              Card(
+                child: Column(
+                  children: [
+                    SwitchListTile.adaptive(
+                      title: const Text('Developer Mode'),
+                      subtitle: const Text('Enable in-app testing tools and Pro simulator'),
+                      value: ref.watch(devModeProvider).value ?? false,
+                      onChanged: (value) {
+                        ref.read(devModeProvider.notifier).setDevMode(value);
+                      },
+                    ),
+                    if (ref.watch(devModeProvider).value ?? false) ...[
+                      dividerListTile,
+                      SwitchListTile.adaptive(
+                        title: const Text('ZENiT Pro (Simulated)'),
+                        subtitle: Text(
+                          (proState.value ?? false)
+                              ? 'Pro unlocked: Unlimited habits & tasks, ambient focus, widgets'
+                              : 'Free plan: 5 habits & 10 tasks limit, locked ambient view',
+                        ),
+                        value: proState.value ?? false,
+                        onChanged: (value) async {
+                          await ref
+                              .read(proAccessProvider.notifier)
+                              .setProForTesting(value);
+                          if (context.mounted) {
+                            showSuccessSnackBar(
+                              context,
+                              value
+                                  ? 'ZENiT Pro unlocked for testing.'
+                                  : 'Switched to Free Tier (limits active).',
+                            );
+                          }
+                        },
+                      ),
+                      dividerListTile,
+                      _buildListTile(
+                        context,
+                        title: 'Reset Onboarding Flow',
+                        subtitle: 'Re-trigger the first-run welcome flow',
+                        icon: Icons.restart_alt_outlined,
+                        onTap: () async {
+                          await ref
+                              .read(settingsProvider.notifier)
+                              .setHasCompletedOnboarding(false);
+                          if (context.mounted) {
+                            context.go('/onboarding');
+                          }
+                        },
+                      ),
+                      dividerListTile,
+                      _buildListTile(
+                        context,
+                        title: 'Send Test Notification',
+                        subtitle: 'Verify notification channel sound & alert',
+                        icon: Icons.notification_important_outlined,
+                        onTap: () async {
+                          await NotificationService.instance.showTestNotification();
+                          if (context.mounted) {
+                            showSuccessSnackBar(
+                              context,
+                              'Test notification sent!',
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(height: 32),
+            ],
             const SizedBox(height: 48),
             Center(
-              child: Text(
-                'ZENiT // PRIVATE BY DEFAULT',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.3),
-                  letterSpacing: 2.0,
-                ),
+              child: Column(
+                children: [
+                  Text(
+                    'ZENiT // PRIVATE BY DEFAULT',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                      letterSpacing: 2.0,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _appVersion.isEmpty ? 'Loading version...' : 'Version: $_appVersion',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -315,7 +386,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       builder: (ctx) => AlertDialog(
         title: const Text('DELETE ALL DATA?'),
         content: const Text(
-          'This permanently erases all local data, including habits, tasks, notes, shopping items, and journal entries.',
+          'This permanently erases all local data, including habits, tasks, focus sessions, and journal entries.',
         ),
         actions: [
           TextButton(

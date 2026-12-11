@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'secure_storage_helper.dart';
 import '../../features/habit_tracker/models/habit.dart';
 import '../../features/todo/models/task_model.dart';
-import '../../features/notes_shopping/models/models.dart';
+import '../../features/calendar_journal/models/journal_entry.dart';
 import '../../features/zen_mode/models/focus_session.dart';
 
 class DatabaseHelper {
@@ -26,14 +27,12 @@ class DatabaseHelper {
     }
 
     // Start initialization and store the future to prevent duplicate parallel calls
-    _databaseFuture = _initDatabase().catchError((error) {
-      _databaseFuture = null; // Reset on failure so we can retry later
-      throw error;
-    });
-
-    _database = await _databaseFuture;
-    _databaseFuture = null; // Clean up
-    return _database!;
+    _databaseFuture = _initDatabase();
+    try {
+      return _database = await _databaseFuture!;
+    } finally {
+      _databaseFuture = null;
+    }
   }
 
   Future<Database> _initDatabase() async {
@@ -43,40 +42,24 @@ class DatabaseHelper {
       'db_encryption_key',
     );
     if (encryptionKey == null) {
+      if (await databaseExists(path)) {
+        throw StateError(
+          'The encryption key for the existing database is unavailable.',
+        );
+      }
       final random = Random.secure();
       final values = List<int>.generate(32, (i) => random.nextInt(256));
       encryptionKey = base64UrlEncode(values);
       await SecureStorageHelper.setString('db_encryption_key', encryptionKey);
     }
 
-    try {
-      return await openDatabase(
-        path,
-        password: encryptionKey,
-        version: 9,
-        onCreate: _onCreate,
-        onUpgrade: _onUpgrade,
-      );
-    } catch (e) {
-      try {
-        await deleteDatabase(path);
-      } catch (_) {
-        // Ignore deletion errors during reset
-      }
-
-      final random = Random.secure();
-      final values = List<int>.generate(32, (i) => random.nextInt(256));
-      final newKey = base64UrlEncode(values);
-      await SecureStorageHelper.setString('db_encryption_key', newKey);
-
-      return await openDatabase(
-        path,
-        password: newKey,
-        version: 9,
-        onCreate: _onCreate,
-        onUpgrade: _onUpgrade,
-      );
-    }
+    return openDatabase(
+      path,
+      password: encryptionKey,
+      version: 9,
+      onCreate: _onCreate,
+      onUpgrade: upgradeSchema,
+    );
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -114,38 +97,29 @@ class DatabaseHelper {
         completed_at TEXT,
         FOREIGN KEY(task_id) REFERENCES tasks(id)
       )''');
-    await db.execute('''
-      CREATE TABLE notes(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT,
-        list_items TEXT, type TEXT, folder TEXT, tags TEXT, created_at TEXT
-      )''');
-    // Removed shopping_items table; shopping is now handled via list notes
-    await db.execute('''
-      CREATE TABLE journal_entries(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp TEXT NOT NULL,
-        title TEXT,
-        content TEXT,
-        mood TEXT
-      )''');
+    await _createJournalTable(db);
     // Seed default project
     await db.insert('projects', {'name': 'PERSONAL'});
     await db.insert('projects', {'name': 'WORK'});
   }
 
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 10) {
-      // Add list_items and type columns to notes if not present
-      final noteColumns = await db.rawQuery('PRAGMA table_info(notes)');
-      final hasListItems = noteColumns.any((c) => c['name'] == 'list_items');
-      final hasType = noteColumns.any((c) => c['name'] == 'type');
-      if (!hasListItems) {
-        await db.execute('ALTER TABLE notes ADD COLUMN list_items TEXT');
-      }
-      if (!hasType) {
-        await db.execute('ALTER TABLE notes ADD COLUMN type TEXT');
-      }
-    }
+
+
+  static Future<void> _createJournalTable(Database db) => db.execute('''
+    CREATE TABLE journal_entries(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      timestamp TEXT NOT NULL,
+      title TEXT,
+      content TEXT,
+      mood TEXT
+    )''');
+
+  @visibleForTesting
+  static Future<void> upgradeSchema(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
 
     if (oldVersion < 3) {
       final taskColumns = await db.rawQuery('PRAGMA table_info(tasks)');
@@ -211,17 +185,22 @@ class DatabaseHelper {
     }
 
     if (oldVersion < 6) {
-      // Update journal_entries table schema for multiple entries per day
-      try {
-        await db.execute('DROP TABLE IF EXISTS journal_entries');
-      } catch (_) {}
-      await db.execute('''CREATE TABLE IF NOT EXISTS journal_entries(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp TEXT NOT NULL,
-        title TEXT,
-        content TEXT,
-        mood TEXT
-      )''');
+      final columns = await db.rawQuery('PRAGMA table_info(journal_entries)');
+      if (columns.isEmpty) {
+        await _createJournalTable(db);
+      } else if (columns.any((column) => column['name'] == 'date')) {
+        // Sqflite runs the entire upgrade callback in a transaction.
+        await db.execute(
+          'ALTER TABLE journal_entries RENAME TO legacy_journal_entries',
+        );
+        await _createJournalTable(db);
+        await db.execute('''
+          INSERT INTO journal_entries (id, timestamp, content)
+          SELECT id, COALESCE(date, CURRENT_TIMESTAMP), content
+          FROM legacy_journal_entries
+        ''');
+        await db.execute('DROP TABLE legacy_journal_entries');
+      }
     }
 
     if (oldVersion < 7) {
@@ -374,74 +353,12 @@ class DatabaseHelper {
       await txn.delete('tasks');
       await txn.delete('focus_sessions');
       await txn.delete('projects');
-      await txn.delete('notes');
-      await txn.delete('shopping_items');
       await txn.delete('journal_entries');
 
       await txn.insert('projects', {'name': 'PERSONAL'});
       await txn.insert('projects', {'name': 'WORK'});
     });
   }
-
-  // ── Notes ──
-  Future<int> insertNote(Note n) async {
-    final map = n.toMap();
-    map['list_items'] = n.listItems.isEmpty
-        ? null
-        : jsonEncode(n.listItems.map((e) => e.toMap()).toList());
-    map['type'] = n.type.name;
-    return (await database).insert('notes', map);
-  }
-
-  Future<List<Note>> getNotes() async {
-    final notes = await (await database).query(
-      'notes',
-      orderBy: 'created_at DESC',
-    );
-    return notes.map((map) {
-      final listItemsRaw = map['list_items'];
-      List<NoteListItem> listItems = [];
-      if (listItemsRaw != null &&
-          listItemsRaw is String &&
-          listItemsRaw.isNotEmpty) {
-        final decoded = jsonDecode(listItemsRaw);
-        if (decoded is List) {
-          listItems = decoded
-              .map<NoteListItem>((e) => NoteListItem.fromMap(e))
-              .toList();
-        }
-      }
-      return Note(
-        id: map['id'] as int?,
-        title: map['title'] as String,
-        content: map['content'] as String? ?? '',
-        listItems: listItems,
-        type: (map['type'] == 'list') ? NoteType.list : NoteType.text,
-        folder: map['folder'] as String? ?? 'ALL',
-        tags: map['tags'] as String? ?? '',
-        createdAt: DateTime.parse(map['created_at'] as String),
-      );
-    }).toList();
-  }
-
-  Future<int> updateNote(Note n) async {
-    final map = n.toMap();
-    map['list_items'] = n.listItems.isEmpty
-        ? null
-        : jsonEncode(n.listItems.map((e) => e.toMap()).toList());
-    map['type'] = n.type.name;
-    return (await database).update(
-      'notes',
-      map,
-      where: 'id = ?',
-      whereArgs: [n.id],
-    );
-  }
-
-  Future<int> deleteNote(int id) async =>
-      (await database).delete('notes', where: 'id = ?', whereArgs: [id]);
-
-  // Shopping is now handled via list notes
 
   // ── Journal ──
   Future<void> insertJournalEntry(JournalEntry j) async {
@@ -610,6 +527,42 @@ class DatabaseHelper {
       ''',
       [
         taskId,
+        FocusSessionStatus.cancelled.index,
+        startInclusive.toIso8601String(),
+        endExclusive.toIso8601String(),
+      ],
+    );
+
+    final row = rows.isNotEmpty ? rows.first : const <String, Object?>{};
+
+    int parseInt(Object? value) {
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      return int.tryParse(value?.toString() ?? '') ?? 0;
+    }
+
+    return {
+      'totalSeconds': parseInt(row['total_seconds']),
+      'totalCycles': parseInt(row['total_cycles']),
+    };
+  }
+
+  Future<Map<String, int>> getTotalFocusStatsInRange({
+    required DateTime startInclusive,
+    required DateTime endExclusive,
+  }) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        COALESCE(SUM(focus_duration_seconds * completed_focus_sessions), 0) AS total_seconds,
+        COALESCE(SUM(completed_focus_sessions), 0) AS total_cycles
+      FROM focus_sessions
+      WHERE status != ?
+        AND started_at >= ?
+        AND started_at < ?
+      ''',
+      [
         FocusSessionStatus.cancelled.index,
         startInclusive.toIso8601String(),
         endExclusive.toIso8601String(),

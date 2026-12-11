@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import '../utils/secure_storage_helper.dart';
 
 // ── Product IDs ───────────────────────────────────────────────────────────────
@@ -63,14 +66,47 @@ final storeAvailabilityProvider = FutureProvider<bool>((ref) async {
   return notifier.isStoreAvailable();
 });
 
+final devModeProvider = AsyncNotifierProvider<DevModeNotifier, bool>(
+  DevModeNotifier.new,
+);
+
+class DevModeNotifier extends AsyncNotifier<bool> {
+  static const _devModeKey = 'setting_dev_mode_enabled';
+
+  @override
+  Future<bool> build() async {
+    if (!kDebugMode) return false;
+    return await SecureStorageHelper.getBool(_devModeKey) ?? false;
+  }
+
+  Future<void> setDevMode(bool enabled) async {
+    if (!kDebugMode) return;
+    await SecureStorageHelper.setBool(_devModeKey, enabled);
+    state = AsyncData(enabled);
+    if (!enabled) ref.read(proAccessProvider.notifier).clearTestingOverride();
+  }
+
+  Future<void> toggleDevMode() async {
+    final current = state.value ?? false;
+    await setDevMode(!current);
+  }
+}
+
 // ── Notifier ──────────────────────────────────────────────────────────────────
 
 class ProAccessNotifier extends AsyncNotifier<bool> {
-  static const _isProKey = 'entitlement_pro_unlocked';
+  static const _iosProKey = 'entitlement_ios_pro_purchased';
+  static const _proProductIds = {
+    zenitProLifetimeProductId,
+    zenitProMonthlyProductId,
+    zenitProYearlyProductId,
+  };
 
   final InAppPurchase _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
-  bool _isReconciling = false;
+  Future<void>? _ownershipRefresh;
+  bool _storeHasPro = false;
+  bool? _testingOverride;
 
   @override
   Future<bool> build() async {
@@ -78,7 +114,10 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
       _purchaseSubscription?.cancel();
       _purchaseSubscription = null;
     });
-    return await SecureStorageHelper.getBool(_isProKey) ?? false;
+    // The old shared flag could contain a simulated or expired purchase.
+    _storeHasPro =
+        Platform.isIOS && (await SecureStorageHelper.getBool(_iosProKey) ?? false);
+    return _storeHasPro;
   }
 
   Future<bool> isStoreAvailable() async {
@@ -162,26 +201,68 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
       throw StateError('Store is not available on this device.');
     }
     _startPurchaseListener();
-    await _iap.restorePurchases();
+    if (Platform.isAndroid) {
+      await _refreshPlayOwnership();
+    } else {
+      await _iap.restorePurchases();
+    }
   }
 
   // UNCHANGED
   Future<void> reconcileEntitlement() async {
-    if (_isReconciling) return;
-    _isReconciling = true;
     try {
-      final isAvailable = await isStoreAvailable();
-      if (!isAvailable) return;
-      _startPurchaseListener();
-      await _iap.restorePurchases();
-    } catch (_) {
+      await restorePurchases();
+    } catch (error) {
+      debugPrint('Pro ownership refresh failed: $error');
+    }
+  }
+
+  Future<void> _refreshPlayOwnership() async {
+    final inProgress = _ownershipRefresh;
+    if (inProgress != null) return inProgress;
+    final refresh = _queryPlayOwnership();
+    _ownershipRefresh = refresh;
+    try {
+      await refresh;
     } finally {
-      _isReconciling = false;
+      _ownershipRefresh = null;
+    }
+  }
+
+  Future<void> _queryPlayOwnership() async {
+    await future;
+    final play = _iap.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+    final result = await play.queryPastPurchases();
+    final error = result.error;
+    if (error != null) throw StateError(error.message);
+    final owned = result.pastPurchases.where(_isCompletedProPurchase).toList();
+    _storeHasPro = owned.isNotEmpty;
+    _publishAccess();
+    for (final purchase in owned) {
+      if (purchase.pendingCompletePurchase) {
+        await _iap.completePurchase(purchase);
+      }
     }
   }
 
   // UNCHANGED
   ProGateDecision ambientViewDecision() => _resolveEntitlementFailClosed();
+
+  ProGateDecision reminderDecision() {
+    if (!state.hasValue) {
+      return const ProGateDecision(
+        allowed: false,
+        reason: ProGateReason.entitlementUnavailable,
+        message: 'Pro entitlement is unavailable right now. Please try again.',
+      );
+    }
+    if (state.value!) return const ProGateDecision(allowed: true);
+    return const ProGateDecision(
+      allowed: false,
+      reason: ProGateReason.noProEntitlement,
+      message: 'Upgrade to ZENiT Pro to use reminders and notifications.',
+    );
+  }
 
   ProGateDecision habitCreationDecision(int existingHabitCount) {
     if (!state.hasValue) {
@@ -244,37 +325,66 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
   // CHANGED: now accepts all 3 product IDs
   void _startPurchaseListener() {
     if (_purchaseSubscription != null) return;
-    _purchaseSubscription = _iap.purchaseStream.listen((purchases) {
-      for (final purchase in purchases) {
-        _handlePurchase(purchase);
+    _purchaseSubscription = _iap.purchaseStream.listen(
+      (purchases) => unawaited(_handlePurchases(purchases)),
+      onError: (Object error) => debugPrint('Purchase update failed: $error'),
+    );
+  }
+
+  bool _isCompletedProPurchase(PurchaseDetails purchase) {
+    return _proProductIds.contains(purchase.productID) &&
+        (purchase.status == PurchaseStatus.purchased ||
+            purchase.status == PurchaseStatus.restored);
+  }
+
+  Future<void> _handlePurchases(List<PurchaseDetails> purchases) async {
+    try {
+      final completed = purchases.where(_isCompletedProPurchase);
+      if (completed.isEmpty) return;
+      if (Platform.isAndroid) {
+        // An earlier query may have started before the purchase completed.
+        await _ownershipRefresh?.then<void>((_) {}, onError: (Object _) {});
+        await _refreshPlayOwnership();
+        return;
       }
-    });
-  }
-
-  void _handlePurchase(PurchaseDetails purchase) {
-    // CHANGED: check against all 3 IDs
-    const validIds = {
-      zenitProLifetimeProductId,
-      zenitProMonthlyProductId,
-      zenitProYearlyProductId,
-    };
-
-    if (!validIds.contains(purchase.productID)) return;
-
-    final status = purchase.status;
-    if (status == PurchaseStatus.purchased ||
-        status == PurchaseStatus.restored) {
-      unawaited(_unlockPro());
-    }
-
-    if (purchase.pendingCompletePurchase) {
-      unawaited(_iap.completePurchase(purchase));
+      await future;
+      await SecureStorageHelper.setBool(_iosProKey, true);
+      _storeHasPro = true;
+      _publishAccess();
+      for (final purchase in completed) {
+        if (purchase.pendingCompletePurchase) {
+          await _iap.completePurchase(purchase);
+        }
+      }
+    } catch (error) {
+      debugPrint('Could not process Pro purchases: $error');
     }
   }
 
-  Future<void> _unlockPro() async {
-    await SecureStorageHelper.setBool(_isProKey, true);
-    state = const AsyncData(true);
+  /// Developer / testing helper to set Pro entitlement directly
+  Future<void> setProForTesting(bool isPro) async {
+    if (!kDebugMode || ref.read(devModeProvider).value != true) return;
+    await future;
+    if (ref.read(devModeProvider).value != true) return;
+    _testingOverride = isPro;
+    _publishAccess();
+  }
+
+  void clearTestingOverride() {
+    if (!kDebugMode || _testingOverride == null) return;
+    _testingOverride = null;
+    _publishAccess();
+  }
+
+  void _publishAccess() {
+    final hasPro = kDebugMode ? _testingOverride ?? _storeHasPro : _storeHasPro;
+    if (ref.mounted && state.value != hasPro) state = AsyncData(hasPro);
+  }
+
+  /// Developer / testing helper to toggle Pro entitlement
+  Future<void> toggleProForTesting() async {
+    final current = state.value ?? false;
+    await setProForTesting(!current);
   }
 
   ProGateDecision _resolveEntitlementFailClosed() {
