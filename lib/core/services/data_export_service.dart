@@ -5,7 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import '../utils/database_helper.dart';
 import '../../features/habit_tracker/models/habit.dart';
 import '../../features/todo/models/task_model.dart';
-import '../../features/notes_shopping/models/models.dart';
+import '../../features/calendar_journal/models/journal_entry.dart';
 import '../../features/zen_mode/models/focus_session.dart';
 
 class DataImportResult {
@@ -41,7 +41,6 @@ class DataExportService {
       final habits = await _db.getHabits();
       final tasks = await _db.getTasks();
       final projects = await _db.getProjects();
-      final notes = await _db.getNotes();
       final journalEntries = await _db.getAllJournalEntries();
       final focusSessions = await _db.getFocusSessions();
 
@@ -56,8 +55,6 @@ class DataExportService {
           'projects': projects
               .map((p) => {'id': p.id, 'name': p.name})
               .toList(),
-          'notes': notes.map((n) => n.toMap()).toList(),
-          // 'shoppingItems': shoppingItems.map((s) => s.toMap()).toList(), // Shopping now handled via notes
           'journalEntries': journalEntries.map((j) => j.toMap()).toList(),
           'focusSessions': focusSessions
               .map((session) => session.toMap())
@@ -223,27 +220,6 @@ class DataExportService {
         projects.map((p) => [p.id.toString(), _escapeCsv(p.name)]).toList(),
       );
 
-      // Export notes
-      final notes = await _db.getNotes();
-      await _writeCsvFile(
-        '${exportDir.path}/notes.csv',
-        ['id', 'title', 'content', 'folder', 'tags', 'created_at'],
-        notes
-            .map(
-              (n) => [
-                n.id?.toString() ?? '',
-                _escapeCsv(n.title),
-                _escapeCsv(n.content),
-                _escapeCsv(n.folder),
-                _escapeCsv(n.tags),
-                n.createdAt.toIso8601String(),
-              ],
-            )
-            .toList(),
-      );
-
-      // Shopping items export removed; handled via notes
-
       // Export journal entries
       final now = DateTime.now();
       final journalEntries = <JournalEntry>[];
@@ -382,16 +358,6 @@ class DataExportService {
           taskIdMap[oldTaskId] = newTaskId;
         }
       }
-
-      // Import notes
-      final notesData = importData['notes'] as List<dynamic>? ?? [];
-      for (final n in notesData) {
-        if (n is! Map<String, dynamic>) continue;
-        final note = Note.fromMap(n);
-        await _db.insertNote(note.copyWith(id: null));
-      }
-
-      // Shopping items import removed; handled via notes
 
       // Import journal entries
       final journalData = importData['journalEntries'] as List<dynamic>? ?? [];

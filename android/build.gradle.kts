@@ -12,8 +12,20 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+
 subprojects {
     project.evaluationDependsOn(":app")
+}
+
+subprojects {
+    configurations.all {
+        resolutionStrategy {
+            force("androidx.glance:glance:1.1.1")
+            force("androidx.glance:glance-appwidget:1.1.1")
+            force("androidx.work:work-runtime:2.10.0")
+            force("androidx.work:work-runtime-ktx:2.10.0")
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {

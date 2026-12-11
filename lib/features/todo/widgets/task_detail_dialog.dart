@@ -4,6 +4,9 @@ import '../models/task_model.dart';
 import '../providers/todo_provider.dart';
 import '../../../shared/widgets/module_state_view.dart';
 import '../../../shared/utils/time_picker_helper.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/providers/pro_access_provider.dart';
+import '../../../shared/utils/ui_helpers.dart';
 
 class TaskDetailDialog extends ConsumerStatefulWidget {
   final Task? task;
@@ -34,6 +37,10 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(proAccessProvider);
+    final reminderDecision = ref.read(proAccessProvider.notifier).reminderDecision();
+    final canUseReminders = reminderDecision.allowed;
+
     final projects = ref.watch(projectListProvider);
 
     return Padding(
@@ -214,12 +221,23 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                 if (_dueDate != null)
                   SwitchListTile.adaptive(
                     value: _remindAtDeadline,
-                    title: const Text('REMIND AT DEADLINE'),
-                    subtitle: const Text(
-                      'Send a local notification on due time',
+                    title: Row(
+                      children: [
+                        const Text('REMIND AT DEADLINE'),
+                        if (!canUseReminders) ...[
+                          const SizedBox(width: 8),
+                          Icon(Icons.workspace_premium, size: 16, color: Theme.of(context).colorScheme.primary),
+                        ],
+                      ],
                     ),
+                    subtitle: const Text('Send a local notification on due time'),
                     contentPadding: EdgeInsets.zero,
-                    onChanged: (v) => setState(() => _remindAtDeadline = v),
+                    onChanged: canUseReminders
+                        ? (v) => setState(() => _remindAtDeadline = v)
+                        : (_) {
+                            showWarningSnackBar(context, reminderDecision.message ?? 'Upgrade to ZENiT Pro.');
+                            context.push('/upgrade');
+                          },
                   ),
                 if (_dueDate != null)
                   TextButton.icon(

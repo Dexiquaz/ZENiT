@@ -1,34 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../models/models.dart';
+import '../models/journal_entry.dart';
 import '../../../core/utils/database_helper.dart';
-
-final noteListProvider = AsyncNotifierProvider<NoteNotifier, List<Note>>(
-  NoteNotifier.new,
-);
-
-class NoteNotifier extends AsyncNotifier<List<Note>> {
-  final _db = DatabaseHelper();
-  @override
-  Future<List<Note>> build() async => _db.getNotes();
-
-  Future<void> addNote(Note n) async {
-    await _db.insertNote(n);
-    ref.invalidateSelf();
-    await future;
-  }
-
-  Future<void> updateNote(Note n) async {
-    await _db.updateNote(n);
-    ref.invalidateSelf();
-    await future;
-  }
-
-  Future<void> deleteNote(int id) async {
-    await _db.deleteNote(id);
-    ref.invalidateSelf();
-    await future;
-  }
-}
 
 final journalProvider =
     AsyncNotifierProvider<JournalNotifier, List<JournalEntry>>(

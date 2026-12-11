@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/module_bottom_action.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/providers/pro_access_provider.dart';
 import '../../../shared/utils/ui_helpers.dart';
 import '../../../shared/widgets/module_state_view.dart';
 import '../../zen_mode/providers/focus_stats_provider.dart';
+import '../../zen_mode/providers/zen_mode_provider.dart';
 import '../models/task_model.dart';
 import '../providers/todo_provider.dart';
 import '../widgets/task_detail_dialog.dart';
@@ -24,44 +26,12 @@ class TodoView extends ConsumerWidget {
     final canCreateTask = taskGateDecision.allowed;
 
     return Scaffold(
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(
-                context,
-              ).colorScheme.outline.withValues(alpha: 0.3),
-              width: 1,
-            ),
-          ),
-        ),
-        child: SafeArea(
-          child: ElevatedButton.icon(
-            onPressed: canCreateTask
-                ? () => _showTaskEditor(context, ref)
-                : () => context.push('/upgrade'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: Icon(
-              canCreateTask ? Icons.add : Icons.workspace_premium_outlined,
-            ),
-            label: Text(
-              'ADD TASK',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-        ),
+      bottomNavigationBar: ModuleBottomAction(
+        onPressed: canCreateTask
+            ? () => _showTaskEditor(context, ref)
+            : () => context.push('/upgrade'),
+        icon: canCreateTask ? Icons.add : Icons.workspace_premium_outlined,
+        label: 'ADD TASK',
       ),
       body: Column(
         children: [
@@ -527,13 +497,37 @@ class _TaskTile extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   _PriorityChip(priority: task.priority),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
+                  if (!task.completed)
+                    SizedBox.square(
+                      dimension: 40,
+                      child: IconButton(
+                        tooltip: 'START FOCUS',
+                        icon: Icon(
+                          Icons.play_circle_outline,
+                          size: 22,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        onPressed: () async {
+                          final zenNotifier =
+                              ref.read(zenTimerProvider.notifier);
+                          await zenNotifier.setLinkedTask(
+                            taskId: task.id,
+                            taskTitle: task.title,
+                          );
+                          await zenNotifier.startQuickFocus();
+                          if (context.mounted) {
+                            context.go('/focus');
+                          }
+                        },
+                      ),
+                    ),
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       SizedBox.square(
-                        dimension: 48,
+                        dimension: 40,
                         child: IconButton(
                           tooltip: task.pinned ? 'UNPIN' : 'PIN TO TOP 3',
                           icon: Icon(
@@ -562,9 +556,8 @@ class _TaskTile extends ConsumerWidget {
                                 },
                         ),
                       ),
-                      const SizedBox(height: 4),
                       SizedBox.square(
-                        dimension: 48,
+                        dimension: 40,
                         child: IconButton(
                           tooltip: 'DELETE TASK',
                           icon: const Icon(Icons.delete_outline, size: 18),

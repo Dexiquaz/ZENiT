@@ -180,6 +180,38 @@ class ZenModeView extends ConsumerWidget {
                           spacing: 10,
                           runSpacing: 10,
                           children: [
+                            if (state.hasLinkedTask)
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  final tasks =
+                                      ref.read(allTaskListProvider).value ?? [];
+                                  final linkedTask = tasks
+                                      .where((t) => t.id == state.linkedTaskId)
+                                      .firstOrNull;
+                                  if (linkedTask != null) {
+                                    await ref
+                                        .read(taskListProvider.notifier)
+                                        .toggleTask(linkedTask);
+                                    await notifier.clearLinkedTask();
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Task "${linkedTask.title}" marked completed!',
+                                          ),
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    }
+                                  } else if (state.linkedTaskId != null) {
+                                    await notifier.clearLinkedTask();
+                                  }
+                                },
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('COMPLETE TASK'),
+                              ),
                             OutlinedButton.icon(
                               onPressed: state.isRunning || pendingTasks.isEmpty
                                   ? null
@@ -192,13 +224,14 @@ class ZenModeView extends ConsumerWidget {
                               icon: const Icon(Icons.playlist_add_check),
                               label: const Text('SELECT TASK'),
                             ),
-                            OutlinedButton.icon(
-                              onPressed: state.isRunning || !state.hasLinkedTask
-                                  ? null
-                                  : () => notifier.clearLinkedTask(),
-                              icon: const Icon(Icons.close),
-                              label: const Text('CLEAR'),
-                            ),
+                            if (state.hasLinkedTask)
+                              OutlinedButton.icon(
+                                onPressed: state.isRunning
+                                    ? null
+                                    : () => notifier.clearLinkedTask(),
+                                icon: const Icon(Icons.close),
+                                label: const Text('CLEAR'),
+                              ),
                           ],
                         ),
                         if (pendingTasks.isEmpty) ...[
@@ -243,31 +276,37 @@ class ZenModeView extends ConsumerWidget {
                     label: const Text('RESUME'),
                   )
                 else ...[
-                  FilledButton.icon(
-                    onPressed: state.linkedTaskId == null
-                        ? null
-                        : () => _startLinkedFocus(context, notifier),
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('START WITH TASK'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _startQuickFocus(context, notifier),
-                    icon: const Icon(Icons.flash_on),
-                    label: const Text('QUICK FOCUS'),
-                  ),
+                  if (state.linkedTaskId == null)
+                    FilledButton.icon(
+                      onPressed: () => _startQuickFocus(context, notifier),
+                      icon: const Icon(Icons.flash_on),
+                      label: const Text('QUICK FOCUS'),
+                    )
+                  else ...[
+                    FilledButton.icon(
+                      onPressed: () => _startLinkedFocus(context, notifier),
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('START WITH TASK'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _startQuickFocus(context, notifier),
+                      icon: const Icon(Icons.flash_on),
+                      label: const Text('QUICK FOCUS'),
+                    ),
+                  ],
                 ],
-                OutlinedButton.icon(
-                  onPressed: state.hasStarted ? () => notifier.reset() : null,
-                  icon: const Icon(Icons.restart_alt),
-                  label: const Text('RESET'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: state.isRunning || state.hasStarted
-                      ? () => notifier.skipPhase()
-                      : null,
-                  icon: const Icon(Icons.skip_next),
-                  label: const Text('SKIP'),
-                ),
+                if (state.hasStarted)
+                  OutlinedButton.icon(
+                    onPressed: notifier.reset,
+                    icon: const Icon(Icons.restart_alt),
+                    label: const Text('RESET'),
+                  ),
+                if (state.isRunning || state.hasStarted)
+                  OutlinedButton.icon(
+                    onPressed: notifier.skipPhase,
+                    icon: const Icon(Icons.skip_next),
+                    label: const Text('SKIP'),
+                  ),
                 if (state.activeSessionId != null)
                   OutlinedButton.icon(
                     onPressed: canUseAmbientView

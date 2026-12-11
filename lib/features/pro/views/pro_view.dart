@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -23,6 +24,7 @@ class _ProViewState extends ConsumerState<ProView> {
     final proState = ref.watch(proAccessProvider);
     final productsState = ref.watch(allProProductsProvider);
     final storeAvailabilityState = ref.watch(storeAvailabilityProvider);
+    final isDevMode = kDebugMode && (ref.watch(devModeProvider).value ?? false);
 
     final isPro = proState.hasValue ? proState.value! : false;
     final storeUnavailable =
@@ -45,9 +47,111 @@ class _ProViewState extends ConsumerState<ProView> {
           Text(
             isPro
                 ? 'All premium features are unlocked on this device.'
-                : 'Private, offline, ad-free. Pay once or subscribe.',
+                : 'Unlock more ways to plan and focus.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+          if (isDevMode) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.primary.withAlpha(100),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.developer_mode,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'DEVELOPER MODE',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isPro
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            isPro ? 'PRO ACTIVE' : 'FREE TIER',
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: isPro
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      isPro
+                          ? 'Simulated Pro is enabled. All pro gates and limits are unlocked.'
+                          : 'Simulated Free Tier is active. 5 habits & 10 tasks limit, locked ambient view.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () async {
+                          await ref
+                              .read(proAccessProvider.notifier)
+                              .toggleProForTesting();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  !isPro
+                                      ? 'ZENiT Pro unlocked (Dev Mode).'
+                                      : 'ZENiT Pro locked (Free Tier test).',
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                        icon: Icon(
+                          isPro
+                              ? Icons.lock_outline
+                              : Icons.workspace_premium_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          isPro
+                              ? 'SIMULATE FREE TIER (TEST LIMITS)'
+                              : 'SIMULATE ZENiT PRO (UNLIMITED)',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
 
           // ── Feature list ────────────────────────────────────────────────────
@@ -75,13 +179,13 @@ class _ProViewState extends ConsumerState<ProView> {
                   ),
                   const SizedBox(height: 8),
                   const _FeatureLine(
-                    icon: Icons.bar_chart,
-                    text: 'Advanced Focus insights (next phase)',
+                    icon: Icons.widgets_outlined,
+                    text: 'Focus and Tasks home-screen widgets',
                   ),
                   const SizedBox(height: 8),
                   const _FeatureLine(
-                    icon: Icons.lock_outline,
-                    text: 'Support private, ad-free development',
+                    icon: Icons.notifications_outlined,
+                    text: 'Task, habit, and journal reminders',
                   ),
                 ],
               ),
@@ -270,7 +374,7 @@ class _ProViewState extends ConsumerState<ProView> {
       await ref.read(proAccessProvider.notifier).restorePurchases();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Restore request sent to store.')),
+        const SnackBar(content: Text('Purchase restore checked with the store.')),
       );
     } catch (error) {
       if (!context.mounted) return;
