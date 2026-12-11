@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/module_bottom_action.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/utils/date_utils.dart';
 import '../../../shared/widgets/module_state_view.dart';
-import '../../notes_shopping/providers/notes_provider.dart';
-import '../../notes_shopping/models/models.dart';
+import '../providers/journal_provider.dart';
+import '../models/journal_entry.dart';
 
 class CalendarJournalView extends ConsumerStatefulWidget {
   const CalendarJournalView({super.key});
@@ -32,30 +33,15 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
     final isToday = isSameDay(_selectedDay, DateTime.now());
 
     return Scaffold(
-      floatingActionButton: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        transitionBuilder: (child, animation) {
-          return ScaleTransition(
-            scale: animation,
-            child: FadeTransition(opacity: animation, child: child),
-          );
-        },
-        child: isToday
-            ? SizedBox(
-                key: const ValueKey('fab'),
-                width: MediaQuery.of(context).size.width - 48,
-                height: 50,
-                child: FloatingActionButton.extended(
-                  onPressed: () => _showAddEntryDialog(context, ref),
-                  icon: const Icon(Icons.add),
-                  label: const Text('NEW ENTRY'),
-                ),
-              )
-            : const SizedBox.shrink(key: ValueKey('empty')),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      bottomNavigationBar: isToday
+          ? ModuleBottomAction(
+              onPressed: () => _showAddEntryDialog(context, ref),
+              icon: Icons.add,
+              label: 'NEW ENTRY',
+            )
+          : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

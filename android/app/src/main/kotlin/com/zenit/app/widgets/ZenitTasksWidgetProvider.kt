@@ -1,43 +1,124 @@
 package com.zenit.app.widgets
 
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
+import android.net.Uri
+import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
+import com.zenit.app.MainActivity
 import com.zenit.app.R
+import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetProvider
 
-class ZenitTasksWidgetProvider : AppWidgetProvider() {
+class ZenitTasksWidgetProvider : HomeWidgetProvider() {
     companion object {
-        private const val PREFERENCES_NAME = "HomeWidgetPreferences"
         private const val TITLE_KEY = "tasks_widget_title"
+        private const val COUNT_KEY = "tasks_widget_count"
+        private const val TASK1_KEY = "tasks_widget_item_1"
+        private const val TASK2_KEY = "tasks_widget_item_2"
+        private const val TASK3_KEY = "tasks_widget_item_3"
         private const val BODY_KEY = "tasks_widget_body"
+        private const val ROUTE_KEY = "tasks_widget_route"
     }
 
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
+        widgetData: SharedPreferences,
     ) {
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
-        updateWidgets(context, appWidgetManager, appWidgetIds)
-    }
+        val route = widgetData.getString(ROUTE_KEY, "/tasks") ?: "/tasks"
 
-    private fun updateWidgets(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray,
-    ) {
-        val prefs = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-        val title = prefs.getString(TITLE_KEY, "ZENiT Tasks") ?: "ZENiT Tasks"
-        val body =
-            prefs.getString(BODY_KEY, "Widget locked. Upgrade to ZENiT Pro.")
-                ?: "Widget locked. Upgrade to ZENiT Pro."
+        val uri = Uri.parse("zenit://app$route")
+        val pendingIntent = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, uri)
 
         for (widgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.zenit_tasks_widget)
-            views.setTextViewText(R.id.zenit_tasks_widget_title, title)
-            views.setTextViewText(R.id.zenit_tasks_widget_body, body)
+            val compact = buildViews(context, widgetData, pendingIntent, expanded = false)
+            val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val expanded = buildViews(context, widgetData, pendingIntent, expanded = true)
+                RemoteViews(
+                    mapOf(
+                        SizeF(180f, 110f) to compact,
+                        SizeF(250f, 170f) to expanded,
+                    ),
+                )
+            } else {
+                compact
+            }
             appWidgetManager.updateAppWidget(widgetId, views)
         }
+    }
+
+    private fun buildViews(
+        context: Context,
+        widgetData: SharedPreferences,
+        pendingIntent: android.app.PendingIntent,
+        expanded: Boolean,
+    ): RemoteViews {
+        val title = widgetData.getString(TITLE_KEY, "TODAY") ?: "TODAY"
+        val count = widgetData.getString(COUNT_KEY, "0 LEFT") ?: "0 LEFT"
+        val task1 = widgetData.getString(TASK1_KEY, "") ?: ""
+        val task2 = widgetData.getString(TASK2_KEY, "") ?: ""
+        val task3 = widgetData.getString(TASK3_KEY, "") ?: ""
+        val body = widgetData.getString(BODY_KEY, "") ?: ""
+        val views = RemoteViews(
+            context.packageName,
+            if (expanded) R.layout.zenit_tasks_widget else R.layout.zenit_tasks_widget_compact,
+        )
+        views.setTextViewText(R.id.zenit_tasks_widget_title, title)
+        views.setTextViewText(R.id.zenit_tasks_widget_count, count)
+
+            if (body.isNotEmpty()) {
+                views.setViewVisibility(R.id.zenit_tasks_widget_items_container, View.GONE)
+                views.setViewVisibility(R.id.zenit_tasks_widget_locked_container, View.VISIBLE)
+                views.setTextViewText(R.id.zenit_tasks_widget_body, body)
+                views.setTextViewText(R.id.zenit_tasks_widget_action, "UNLOCK TASKS  →")
+            } else {
+                views.setViewVisibility(R.id.zenit_tasks_widget_locked_container, View.GONE)
+                views.setViewVisibility(R.id.zenit_tasks_widget_items_container, View.VISIBLE)
+                views.setTextViewText(R.id.zenit_tasks_widget_action, "OPEN TASKS  →")
+
+                var hasAnyTask = false
+
+                if (task1.isNotEmpty()) {
+                    views.setViewVisibility(R.id.zenit_task_row_1, View.VISIBLE)
+                    views.setTextViewText(R.id.zenit_task_text_1, task1)
+                    hasAnyTask = true
+                } else {
+                    views.setViewVisibility(R.id.zenit_task_row_1, View.GONE)
+                }
+
+                if (task2.isNotEmpty()) {
+                    views.setViewVisibility(R.id.zenit_task_row_2, View.VISIBLE)
+                    views.setTextViewText(R.id.zenit_task_text_2, task2)
+                    hasAnyTask = true
+                } else {
+                    views.setViewVisibility(R.id.zenit_task_row_2, View.GONE)
+                }
+
+                if (task3.isNotEmpty()) {
+                    views.setViewVisibility(
+                        R.id.zenit_task_row_3,
+                        if (expanded) View.VISIBLE else View.GONE,
+                    )
+                    if (expanded) {
+                        views.setTextViewText(R.id.zenit_task_text_3, task3)
+                    }
+                } else {
+                    views.setViewVisibility(R.id.zenit_task_row_3, View.GONE)
+                }
+
+                if (!hasAnyTask) {
+                    views.setViewVisibility(R.id.zenit_tasks_empty_text, View.VISIBLE)
+                } else {
+                    views.setViewVisibility(R.id.zenit_tasks_empty_text, View.GONE)
+                }
+            }
+
+        views.setOnClickPendingIntent(R.id.zenit_tasks_widget_root, pendingIntent)
+        return views
     }
 }

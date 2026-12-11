@@ -300,6 +300,8 @@ class ModuleCardListSkeleton extends StatelessWidget {
   final double horizontalPadding;
   final double topPadding;
   final double bottomPadding;
+  final bool shrinkWrap;
+  final ScrollPhysics? physics;
 
   const ModuleCardListSkeleton({
     super.key,
@@ -307,35 +309,61 @@ class ModuleCardListSkeleton extends StatelessWidget {
     this.horizontalPadding = 16,
     this.topPadding = 8,
     this.bottomPadding = 24,
+    this.shrinkWrap = false,
+    this.physics,
   });
+
+  Widget _buildCard() {
+    return Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            ModuleSkeletonBlock(width: 120, height: 12, radius: 6),
+            SizedBox(height: 12),
+            ModuleSkeletonBlock(height: 16),
+            SizedBox(height: 10),
+            ModuleSkeletonBlock(width: 210, height: 12, radius: 6),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (shrinkWrap) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          topPadding,
+          horizontalPadding,
+          bottomPadding,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: List.generate(itemCount, (index) {
+            return Padding(
+              padding: EdgeInsets.only(bottom: index == itemCount - 1 ? 0 : 8),
+              child: _buildCard(),
+            );
+          }),
+        ),
+      );
+    }
+
     return ListView.separated(
+      physics: physics,
       padding: EdgeInsets.fromLTRB(
         horizontalPadding,
         topPadding,
         horizontalPadding,
         bottomPadding,
       ),
-      itemBuilder: (_, __) {
-        return Card(
-          elevation: 0,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                ModuleSkeletonBlock(width: 120, height: 12, radius: 6),
-                SizedBox(height: 12),
-                ModuleSkeletonBlock(height: 16),
-                SizedBox(height: 10),
-                ModuleSkeletonBlock(width: 210, height: 12, radius: 6),
-              ],
-            ),
-          ),
-        );
-      },
+      itemBuilder: (_, __) => _buildCard(),
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemCount: itemCount,
     );

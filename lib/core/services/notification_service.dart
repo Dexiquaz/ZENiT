@@ -44,17 +44,21 @@ class NotificationService {
     if (!_supportsNotifications()) return;
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
-    );
-    const settings = InitializationSettings(android: androidSettings);
+    try {
+      const androidSettings = AndroidInitializationSettings(
+        '@mipmap/ic_launcher',
+      );
+      const settings = InitializationSettings(android: androidSettings);
 
-    await _plugin.initialize(settings);
-    await _configureLocalTimezone();
-    await _createNotificationChannels();
-    await _requestPermissions();
+      await _plugin.initialize(settings);
+      await _configureLocalTimezone();
+      await _createNotificationChannels();
+      await _requestPermissions();
 
-    _initialized = true;
+      _initialized = true;
+    } catch (e) {
+      debugPrint('NotificationService initialization failed: $e');
+    }
   }
 
   Future<void> scheduleTaskReminder({
@@ -66,7 +70,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
-    if (_focusModeSuppressed) return;
+    if (!_initialized || _focusModeSuppressed) return;
 
     final scheduledDate = tz.TZDateTime.from(reminderAt, tz.local);
     if (scheduledDate.isBefore(tz.TZDateTime.now(tz.local))) {
@@ -100,6 +104,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
+    if (!_initialized) return;
     await _plugin.cancel(_taskNotificationId(taskId));
   }
 
@@ -108,6 +113,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
+    if (!_initialized) return;
     await _plugin.cancelAll();
   }
 
@@ -120,7 +126,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
-    if (_focusModeSuppressed) return;
+    if (!_initialized || _focusModeSuppressed) return;
 
     final minutes = nextDuration.inMinutes.clamp(1, 9999);
     final minutesLabel = minutes == 1 ? '1 minute' : '$minutes minutes';
@@ -167,7 +173,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
-    if (_focusModeSuppressed) return;
+    if (!_initialized || _focusModeSuppressed) return;
 
     final now = tz.TZDateTime.now(tz.local);
     late final tz.TZDateTime firstRun;
@@ -213,6 +219,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
+    if (!_initialized) return;
     await _plugin.cancel(_habitNotificationId(habitId));
   }
 
@@ -223,7 +230,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
-    if (_focusModeSuppressed) return;
+    if (!_initialized || _focusModeSuppressed) return;
 
     final now = tz.TZDateTime.now(tz.local);
     final firstRun = _nextDailyTrigger(now, reminderTime);
@@ -257,7 +264,34 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
+    if (!_initialized) return;
     await _plugin.cancel(_journalNotificationId);
+  }
+
+  Future<void> showTestNotification() async {
+    if (!_supportsNotifications()) return;
+    if (!_initialized) {
+      await initialize();
+    }
+    if (!_initialized) return;
+
+    await _plugin.show(
+      999999,
+      'ZENiT Test Notification',
+      'Notification service is active and properly configured.',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _taskChannelId,
+          _taskChannelName,
+          channelDescription: _taskChannelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
+        ),
+      ),
+      payload: 'dev:test_notification',
+    );
   }
 
   Future<NotificationPermissionStatus> getPermissionStatus() async {
@@ -267,6 +301,9 @@ class NotificationService {
 
     if (!_initialized) {
       await initialize();
+    }
+    if (!_initialized) {
+      return NotificationPermissionStatus.unknown;
     }
 
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -297,6 +334,9 @@ class NotificationService {
     if (!_initialized) {
       await initialize();
     }
+    if (!_initialized) {
+      return NotificationPermissionStatus.unknown;
+    }
     await _requestPermissions();
     return getPermissionStatus();
   }
@@ -315,7 +355,7 @@ class NotificationService {
 
     _focusModeSuppressed = suppressed;
 
-    if (suppressed) {
+    if (suppressed && _initialized) {
       await _plugin.cancel(_focusTransitionNotificationId);
       await _plugin.cancelAll();
     }

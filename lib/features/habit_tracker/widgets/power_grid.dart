@@ -21,13 +21,15 @@ class PowerGrid extends StatelessWidget {
       return today.subtract(Duration(days: daysToShow - 1 - index));
     });
 
+    final completionSet = completionDates
+        .map((d) => '${d.year}-${d.month}-${d.day}')
+        .toSet();
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: dates.map((date) {
-        final isCompleted = completionDates.any(
-          (d) =>
-              d.year == date.year && d.month == date.month && d.day == date.day,
-        );
+        final dateString = '${date.year}-${date.month}-${date.day}';
+        final isCompleted = completionSet.contains(dateString);
 
         return Container(
           width: 14,

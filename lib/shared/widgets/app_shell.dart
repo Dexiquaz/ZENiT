@@ -14,27 +14,38 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   DateTime? lastBackPressed;
+  final List<int> _navigationHistory = [0];
+  bool _isBackNavigation = false;
 
   String _getModuleName(int index) {
     switch (index) {
       case 0:
-        return 'DASHBOARD';
+        return 'TODAY';
       case 1:
-        return 'FOCUS';
-      case 2:
-        return 'HABITS';
-      case 3:
         return 'TASKS';
+      case 2:
+        return 'FOCUS';
+      case 3:
+        return 'HABITS';
       case 4:
-        return 'CALENDAR';
-      case 5:
-        return 'NOTES';
-      case 6:
-        return 'SETTINGS';
-      case 7:
-        return 'PRO';
+        return 'CALENDAR & JOURNAL';
       default:
         return '';
+    }
+  }
+
+  @override
+  void didUpdateWidget(AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentIndex = widget.navigationShell.currentIndex;
+    if (oldWidget.navigationShell.currentIndex != currentIndex) {
+      if (_isBackNavigation) {
+        _isBackNavigation = false;
+      } else {
+        // Normal navigation: update history
+        _navigationHistory.remove(currentIndex);
+        _navigationHistory.add(currentIndex);
+      }
     }
   }
 
@@ -44,31 +55,42 @@ class _AppShellState extends ConsumerState<AppShell> {
     final currentIndex = navigationShell.currentIndex;
 
     final bottomNavDestinations = const [
-      ('Dashboard', Icons.dashboard_outlined, Icons.dashboard),
-      ('Habits', Icons.track_changes_outlined, Icons.track_changes),
+      ('Today', Icons.today_outlined, Icons.today),
       ('Tasks', Icons.checklist_rtl_outlined, Icons.checklist_rtl),
-      ('Calendar', Icons.calendar_month_outlined, Icons.calendar_month),
-      ('Notes', Icons.sticky_note_2_outlined, Icons.sticky_note_2),
+      ('Focus', Icons.timer_outlined, Icons.timer),
+      ('Habits', Icons.track_changes_outlined, Icons.track_changes),
+      ('Journal', Icons.calendar_month_outlined, Icons.calendar_month),
     ];
-
-    const bottomNavBranchMap = [0, 2, 3, 4, 5];
-
-    int getBottomNavIndex(int branchIndex) {
-      return bottomNavBranchMap.indexOf(branchIndex);
-    }
-
-    final bottomNavIndex = getBottomNavIndex(currentIndex);
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
-        // Always handle back navigation manually
-        final navigationShell = widget.navigationShell;
-        final currentIndex = navigationShell.currentIndex;
-        if (currentIndex != 0) {
-          navigationShell.goBranch(0);
+        if (didPop) return;
+
+        // 1. Recursive back navigation through tabs
+        if (_navigationHistory.length > 1) {
+          _isBackNavigation = true;
+          setState(() {
+            _navigationHistory.removeLast();
+            final previousIndex = _navigationHistory.last;
+            navigationShell.goBranch(previousIndex);
+          });
           return;
         }
+
+        // 2. We are at the root (Today or only one item in history)
+        // Ensure we are actually on Today (branch 0)
+        if (currentIndex != 0) {
+          _isBackNavigation = true;
+          navigationShell.goBranch(0);
+          if (!_navigationHistory.contains(0)) {
+            _navigationHistory.clear();
+            _navigationHistory.add(0);
+          }
+          return;
+        }
+
+        // 3. Exit logic on Today screen
         final now = DateTime.now();
         if (lastBackPressed == null ||
             now.difference(lastBackPressed!) > const Duration(seconds: 2)) {
@@ -80,12 +102,9 @@ class _AppShellState extends ConsumerState<AppShell> {
               duration: Duration(seconds: 2),
             ),
           );
-          return;
         } else {
-          Future.delayed(const Duration(milliseconds: 100), () {
-            SystemNavigator.pop();
-          });
-          return;
+          // Force exit
+          await SystemNavigator.pop();
         }
       },
       child: Scaffold(
@@ -97,29 +116,34 @@ class _AppShellState extends ConsumerState<AppShell> {
             child: Row(
               children: [
                 Icon(
-                  Icons.dashboard,
-                  size: 28,
+                  Icons.spa_outlined,
+                  size: 26,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'ZENiT',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'ZENiT',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.5,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '// ${_getModuleName(currentIndex)}',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
+                      Text(
+                        '// ${_getModuleName(currentIndex)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -127,44 +151,20 @@ class _AppShellState extends ConsumerState<AppShell> {
           centerTitle: false,
           actions: [
             IconButton(
-              tooltip: 'Focus',
-              onPressed: () {
-                navigationShell.goBranch(1);
-              },
-              icon: Icon(
-                currentIndex == 1 ? Icons.timer : Icons.timer_outlined,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Pro',
-              onPressed: () {
-                navigationShell.goBranch(7);
-              },
-              icon: Icon(
-                currentIndex == 7
-                    ? Icons.workspace_premium
-                    : Icons.workspace_premium_outlined,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Settings',
-              onPressed: () {
-                navigationShell.goBranch(6);
-              },
-              icon: Icon(
-                currentIndex == 6 ? Icons.settings : Icons.settings_outlined,
-              ),
+              tooltip: 'More',
+              onPressed: () => context.push('/more'),
+              icon: const Icon(Icons.grid_view_outlined),
             ),
           ],
         ),
         body: navigationShell,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: bottomNavIndex >= 0 ? bottomNavIndex : 0,
+          selectedIndex: currentIndex.clamp(
+            0,
+            bottomNavDestinations.length - 1,
+          ),
           onDestinationSelected: (index) {
-            final branchIndex = index < bottomNavBranchMap.length
-                ? bottomNavBranchMap[index]
-                : 0;
-            navigationShell.goBranch(branchIndex);
+            navigationShell.goBranch(index);
           },
           destinations: bottomNavDestinations
               .map(
