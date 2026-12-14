@@ -174,7 +174,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   _buildListTile(
                     context,
                     title: 'Export Data (JSON)',
-                    subtitle: 'Save all your data to a JSON file.',
+                    subtitle: 'Save an unencrypted JSON backup. Keep it private.',
                     icon: Icons.download_outlined,
                     onTap: () => _exportDataJson(context, ref),
                   ),
@@ -242,7 +242,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   children: [
                     SwitchListTile.adaptive(
                       title: const Text('Developer Mode'),
-                      subtitle: const Text('Enable in-app testing tools and Pro simulator'),
+                      subtitle: const Text(
+                        'Enable in-app testing tools and Pro simulator',
+                      ),
                       value: ref.watch(devModeProvider).value ?? false,
                       onChanged: (value) {
                         ref.read(devModeProvider.notifier).setDevMode(value);
@@ -294,7 +296,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         subtitle: 'Verify notification channel sound & alert',
                         icon: Icons.notification_important_outlined,
                         onTap: () async {
-                          await NotificationService.instance.showTestNotification();
+                          await NotificationService.instance
+                              .showTestNotification();
                           if (context.mounted) {
                             showSuccessSnackBar(
                               context,
@@ -316,15 +319,21 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   Text(
                     'ZENiT // PRIVATE BY DEFAULT',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.3),
                       letterSpacing: 2.0,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _appVersion.isEmpty ? 'Loading version...' : 'Version: $_appVersion',
+                    _appVersion.isEmpty
+                        ? 'Loading version...'
+                        : 'Version: $_appVersion',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.3),
                     ),
                   ),
                 ],
@@ -624,43 +633,23 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   }
 
   Future<void> _exportDataJson(BuildContext context, WidgetRef ref) async {
-    // Let user pick a directory
-    final selectedDirectory = await FilePicker.platform.getDirectoryPath();
-
-    if (selectedDirectory == null) {
-      if (context.mounted) {
-        showWarningSnackBar(
-          context,
-          'Export cancelled. No directory selected.',
-        );
-      }
-      return;
-    }
-
-    final exportService = DataExportService();
-    final settingsMap = await ref
-        .read(settingsProvider.notifier)
-        .exportBackupMap();
-
-    if (!context.mounted) return;
-
     try {
-      final filePath = await withLoadingDialog(
+      final settings = ref.read(settingsProvider.notifier);
+      final bytes = await withLoadingDialog(
         context,
-        () => exportService.exportToJson(
-          settings: settingsMap,
-          customDirectoryPath: selectedDirectory,
+        () async => DataExportService().createJsonBackup(
+          settings: await settings.exportBackupMap(),
         ),
       );
-
-      if (filePath != null) {
-        if (context.mounted) {
-          _showExportResultDialog(context, filePath, 'JSON');
-        }
-      } else {
-        if (context.mounted) {
-          showErrorSnackBar(context, 'Export failed. Please try again.');
-        }
+      if (bytes == null || !context.mounted) return;
+      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+      final filePath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save ZENiT backup',
+        fileName: 'zenit_export_$timestamp.json',
+        bytes: bytes,
+      );
+      if (filePath != null && context.mounted) {
+        _showExportResultDialog(context, filePath, 'JSON');
       }
     } catch (e) {
       if (context.mounted) {
@@ -704,7 +693,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             const SizedBox(height: 16),
             Text(
-              'You can find this file in your device\'s Documents folder.',
+              'Keep this file somewhere safe so you can restore it later.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(
                   context,

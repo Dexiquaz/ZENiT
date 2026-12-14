@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart';
 import '../utils/database_helper.dart';
 import '../../features/habit_tracker/models/habit.dart';
 import '../../features/todo/models/task_model.dart';
@@ -24,69 +25,44 @@ class DataImportResult {
 class DataExportService {
   static final DataExportService _instance = DataExportService._internal();
   factory DataExportService() => _instance;
-  DataExportService._internal();
+  DataExportService._internal() : _restoreDatabase = _openDatabase;
+
+  @visibleForTesting
+  DataExportService.forRestoreTest(this._restoreDatabase);
+
+  static Future<Database> _openDatabase() => DatabaseHelper().database;
+  final Future<Database> Function() _restoreDatabase;
 
   final _db = DatabaseHelper();
 
-  /// Export all data to a JSON file.
-  /// If [customDirectoryPath] is provided, saves to that directory.
-  /// Otherwise, saves to the default Documents directory.
-  /// Returns the file path on success, null on error.
-  Future<String?> exportToJson({
-    Map<String, dynamic>? settings,
-    String? customDirectoryPath,
-  }) async {
-    try {
-      // Gather all data
-      final habits = await _db.getHabits();
-      final tasks = await _db.getTasks();
-      final projects = await _db.getProjects();
-      final journalEntries = await _db.getAllJournalEntries();
-      final focusSessions = await _db.getFocusSessions();
+  /// Serializes user data and settings as a UTF-8 JSON backup.
+  Future<Uint8List> createJsonBackup({Map<String, dynamic>? settings}) async {
+    // Gather all data
+    final habits = await _db.getHabits();
+    final tasks = await _db.getTasks();
+    final projects = await _db.getProjects();
+    final journalEntries = await _db.getAllJournalEntries();
+    final focusSessions = await _db.getFocusSessions();
 
-      // Create export object
-      final exportData = {
-        'version': '1.2',
-        'exportedAt': DateTime.now().toIso8601String(),
-        'settings': settings ?? <String, dynamic>{},
-        'data': {
-          'habits': habits.map((h) => h.toMap()).toList(),
-          'tasks': tasks.map((t) => t.toMap()).toList(),
-          'projects': projects
-              .map((p) => {'id': p.id, 'name': p.name})
-              .toList(),
-          'journalEntries': journalEntries.map((j) => j.toMap()).toList(),
-          'focusSessions': focusSessions
-              .map((session) => session.toMap())
-              .toList(),
-        },
-      };
+    // Create export object
+    final exportData = {
+      'version': '1.2',
+      'exportedAt': DateTime.now().toIso8601String(),
+      'settings': settings ?? <String, dynamic>{},
+      'data': {
+        'habits': habits.map((h) => h.toMap()).toList(),
+        'tasks': tasks.map((t) => t.toMap()).toList(),
+        'projects': projects.map((p) => {'id': p.id, 'name': p.name}).toList(),
+        'journalEntries': journalEntries.map((j) => j.toMap()).toList(),
+        'focusSessions': focusSessions
+            .map((session) => session.toMap())
+            .toList(),
+      },
+    };
 
-      // Determine target directory
-      late Directory targetDirectory;
-      if (customDirectoryPath != null && customDirectoryPath.isNotEmpty) {
-        targetDirectory = Directory(customDirectoryPath);
-        // Ensure directory exists
-        if (!await targetDirectory.exists()) {
-          await targetDirectory.create(recursive: true);
-        }
-      } else {
-        targetDirectory = await getApplicationDocumentsDirectory();
-      }
-
-      // Write to file with timestamp
-      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-      final file = File('${targetDirectory.path}/zenit_export_$timestamp.json');
-
-      await file.writeAsString(
-        const JsonEncoder.withIndent('  ').convert(exportData),
-      );
-
-      return file.path;
-    } catch (e) {
-      debugPrint('Export error: $e');
-      return null;
-    }
+    return Uint8List.fromList(
+      utf8.encode(const JsonEncoder.withIndent('  ').convert(exportData)),
+    );
   }
 
   /// Export all data to CSV format (multiple files in a directory).
@@ -271,147 +247,170 @@ class DataExportService {
         );
       }
 
-      final content = await file.readAsString();
-      final decoded = jsonDecode(content);
-      if (decoded is! Map<String, dynamic>) {
-        return const DataImportResult(
-          success: false,
-          message: 'Backup file format is invalid.',
-        );
-      }
+      // Parse every record before opening the write transaction. In particular,
+      // never treat a missing or malformed collection as an empty backup.
+      final backup = _parseBackup(jsonDecode(await file.readAsString()));
+      final db = await _restoreDatabase();
+      await db.transaction((txn) async {
+        await DatabaseHelper.resetUserData(txn);
 
-      final data = decoded;
-
-      // Validate version
-      final version = data['version']?.toString();
-      if (version != '1.0' && version != '1.1' && version != '1.2') {
-        debugPrint('Unsupported export version: ${data['version']}');
-        return DataImportResult(
-          success: false,
-          message: 'Unsupported backup version: ${data['version']}.',
-        );
-      }
-
-      if (data['data'] is! Map<String, dynamic>) {
-        return const DataImportResult(
-          success: false,
-          message: 'Backup file is missing required data payload.',
-        );
-      }
-
-      final importData = data['data'] as Map<String, dynamic>;
-      final backupSettings = data['settings'] is Map<String, dynamic>
-          ? data['settings'] as Map<String, dynamic>
-          : null;
-
-      // Clear existing data
-      await _db.deleteAllData();
-
-      // Import projects first (they're referenced by tasks)
-      final projectsData = importData['projects'] as List<dynamic>? ?? [];
-      final projectIdMap = <int, int>{}; // old ID -> new ID
-
-      final currentProjects = await _db.getProjects();
-      final existingByName = <String, int>{
-        for (final p in currentProjects)
-          if (p.id != null) p.name.toLowerCase(): p.id!,
-      };
-
-      for (final p in projectsData) {
-        if (p is! Map<String, dynamic>) continue;
-        final oldId = (p['id'] as num?)?.toInt();
-        final name = p['name']?.toString();
-        if (oldId == null || name == null || name.isEmpty) continue;
-
-        final existingId = existingByName[name.toLowerCase()];
-        final newId = existingId ?? await _db.insertProject(name);
-        existingByName[name.toLowerCase()] = newId;
-        projectIdMap[oldId] = newId;
-      }
-
-      // Import habits
-      final habitsData = importData['habits'] as List<dynamic>? ?? [];
-      for (final h in habitsData) {
-        if (h is! Map<String, dynamic>) continue;
-        final habit = Habit.fromMap(h);
-        await _db.insertHabit(habit.copyWith(id: null)); // Clear ID for insert
-      }
-
-      // Import tasks
-      final tasksData = importData['tasks'] as List<dynamic>? ?? [];
-      final taskIdMap = <int, int>{};
-      for (final t in tasksData) {
-        if (t is! Map<String, dynamic>) continue;
-        final task = Task.fromMap(t);
-        final oldTaskId = task.id;
-        // Remap project ID
-        final newProjectId = task.projectId != null
-            ? projectIdMap[task.projectId]
-            : null;
-        final newTaskId = await _db.insertTask(
-          task.copyWith(
-            id: null, // Clear ID for insert
-            projectId: newProjectId,
-          ),
-        );
-        if (oldTaskId != null) {
-          taskIdMap[oldTaskId] = newTaskId;
+        final projectIdMap = <int, int>{};
+        final projectsByName = <String, int>{
+          for (final row in await txn.query('projects'))
+            (row['name'] as String).toLowerCase(): row['id'] as int,
+        };
+        for (final project in backup.projects) {
+          final name = project.name.toLowerCase();
+          final id =
+              projectsByName[name] ??
+              await txn.insert('projects', {'name': project.name});
+          projectsByName[name] = id;
+          projectIdMap[project.id] = id;
         }
-      }
 
-      // Import journal entries
-      final journalData = importData['journalEntries'] as List<dynamic>? ?? [];
-      for (final j in journalData) {
-        if (j is! Map<String, dynamic>) continue;
-        final entry = JournalEntry.fromMap(j);
-        await _db.insertJournalEntry(entry.copyWith(id: null));
-      }
+        for (final habit in backup.habits) {
+          await txn.insert('habits', habit.toMap());
+        }
 
-      final focusSessionsData =
-          importData['focusSessions'] as List<dynamic>? ?? [];
-      for (final sessionMap in focusSessionsData) {
-        if (sessionMap is! Map<String, dynamic>) continue;
-        final focusSession = FocusSession.fromMap(sessionMap);
-        final remappedTaskId = focusSession.taskId != null
-            ? taskIdMap[focusSession.taskId!]
-            : null;
-        final normalizedStatus = focusSession.isActive
-            ? (focusSession.completedFocusSessions > 0
-                  ? FocusSessionStatus.completed
-                  : FocusSessionStatus.cancelled)
-            : focusSession.status;
-        final normalizedCompletedAt = focusSession.isActive
-            ? DateTime.now()
-            : focusSession.completedAt;
+        final taskIds = {for (final task in backup.tasks) task.id};
+        for (final task in backup.tasks) {
+          // Retain exported task IDs so child tasks, focus history, and
+          // already-scheduled reminders still refer to the same tasks.
+          await txn.insert('tasks', {
+            ...task.toMap(),
+            'project_id': projectIdMap[task.projectId],
+            'parent_id': taskIds.contains(task.parentId) ? task.parentId : null,
+          });
+        }
 
-        await _db.insertFocusSession(
-          focusSession.copyWith(
-            id: null,
-            taskId: remappedTaskId,
-            status: normalizedStatus,
-            updatedAt: normalizedCompletedAt ?? focusSession.updatedAt,
-            completedAt: normalizedCompletedAt,
-          ),
-        );
-      }
+        for (final entry in backup.journalEntries) {
+          await txn.insert('journal_entries', entry.toMap());
+        }
+
+        for (final session in backup.focusSessions) {
+          // Historical sessions can refer to a deleted task. Preserve their
+          // snapshot and history, but don't persist a dangling link.
+          await txn.insert('focus_sessions', {
+            ...session.toMap(),
+            'task_id': taskIds.contains(session.taskId) ? session.taskId : null,
+          });
+        }
+      });
 
       return DataImportResult(
         success: true,
         message: 'Backup restored successfully.',
-        settings: backupSettings,
+        settings: backup.settings,
       );
     } on FormatException {
       return const DataImportResult(
         success: false,
-        message: 'Backup file is not valid JSON.',
+        message:
+            'Backup is invalid or unsupported. Existing data was not changed.',
       );
-    } catch (e) {
-      debugPrint('Import error: $e');
+    } catch (_) {
+      // SQLite rolls back all writes, including clearing the old data.
+      // Avoid logging backup contents or database errors containing row values.
       return const DataImportResult(
         success: false,
-        message: 'Import failed due to unexpected data or format issues.',
+        message: 'Backup could not be restored. Existing data was not changed.',
       );
     }
+  }
+
+  ({
+    List<({int id, String name})> projects,
+    List<Habit> habits,
+    List<Task> tasks,
+    List<JournalEntry> journalEntries,
+    List<FocusSession> focusSessions,
+    Map<String, dynamic>? settings,
+  })
+  _parseBackup(dynamic decoded) {
+    if (decoded is! Map<String, dynamic> ||
+        !const {'1.0', '1.1', '1.2'}.contains(decoded['version']?.toString()) ||
+        decoded['data'] is! Map<String, dynamic> ||
+        (decoded['settings'] != null &&
+            decoded['settings'] is! Map<String, dynamic>)) {
+      throw const FormatException('Invalid backup header');
+    }
+    final data = decoded['data'] as Map<String, dynamic>;
+
+    List<T> collection<T>(
+      String key,
+      T Function(Map<String, dynamic>) parseRow, {
+      bool optional = false,
+    }) {
+      if (optional && !data.containsKey(key)) return [];
+      final rows = data[key];
+      if (rows is! List) throw FormatException('Invalid $key collection');
+      final seen = <int>{};
+      return rows
+          .map((row) {
+            if (row is! Map<String, dynamic>) {
+              throw FormatException('Invalid $key record');
+            }
+            final id = row['id'];
+            if (id != null && (id is! int || id <= 0 || !seen.add(id))) {
+              throw FormatException('Invalid or duplicate $key ID');
+            }
+            return parseRow(row);
+          })
+          .toList(growable: false);
+    }
+
+    void flag(Map<String, dynamic> row, String key) {
+      final value = row[key];
+      if (value != null && (value is! int || (value != 0 && value != 1))) {
+        throw FormatException('Invalid $key flag');
+      }
+    }
+
+    final projects = collection('projects', (row) {
+      final id = row['id'];
+      final name = row['name'];
+      if (id is! int || name is! String || name.trim().isEmpty) {
+        throw const FormatException('Invalid project');
+      }
+      return (id: id, name: name);
+    });
+    final habits = collection('habits', (row) {
+      flag(row, 'reminder_enabled');
+      return Habit.fromMap(row);
+    });
+    final tasks = collection('tasks', (row) {
+      if (row['id'] is! int) throw const FormatException('Missing task ID');
+      flag(row, 'is_pinned');
+      flag(row, 'completed');
+      return Task.fromMap(row);
+    });
+    final journalEntries = collection('journalEntries', (row) {
+      if (row['timestamp'] == null && row['date'] == null) {
+        throw const FormatException('Missing journal timestamp');
+      }
+      return JournalEntry.fromMap(row);
+    });
+    final restoredAt = DateTime.now();
+    final focusSessions = collection('focusSessions', (row) {
+      final session = FocusSession.fromMap(row);
+      if (!session.isActive) return session;
+      return session.copyWith(
+        status: session.completedFocusSessions > 0
+            ? FocusSessionStatus.completed
+            : FocusSessionStatus.cancelled,
+        updatedAt: restoredAt,
+        completedAt: restoredAt,
+      );
+    }, optional: decoded['version']?.toString() != '1.2');
+
+    return (
+      projects: projects,
+      habits: habits,
+      tasks: tasks,
+      journalEntries: journalEntries,
+      focusSessions: focusSessions,
+      settings: decoded['settings'] as Map<String, dynamic>?,
+    );
   }
 
   // Helper methods

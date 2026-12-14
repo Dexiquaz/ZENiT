@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import '../utils/secure_storage_helper.dart';
 
@@ -11,6 +12,66 @@ import '../utils/secure_storage_helper.dart';
 const zenitProLifetimeProductId = 'zenit_pro_lifetime';
 const zenitProMonthlyProductId = 'zenit_pro_monthly'; // NEW
 const zenitProYearlyProductId = 'zenit_pro_yearly'; // NEW
+
+const _proProductOrder = [
+  zenitProMonthlyProductId,
+  zenitProYearlyProductId,
+  zenitProLifetimeProductId,
+];
+
+bool _isRegularPlayOffer(GooglePlayProductDetails product) {
+  final details = product.productDetails;
+  if (product.id == zenitProLifetimeProductId) {
+    return details.productType == ProductType.inapp;
+  }
+  final expectedPeriod = switch (product.id) {
+    zenitProMonthlyProductId => 'P1M',
+    zenitProYearlyProductId => 'P1Y',
+    _ => null,
+  };
+  final index = product.subscriptionIndex;
+  if (expectedPeriod == null ||
+      index == null ||
+      details.productType != ProductType.subs) {
+    return false;
+  }
+  final offer = details.subscriptionOfferDetails?[index];
+  if (offer == null ||
+      offer.offerId != null ||
+      offer.installmentPlanDetails != null ||
+      offer.pricingPhases.length != 1 ||
+      offer.offerIdToken.isEmpty) {
+    return false;
+  }
+  final phase = offer.pricingPhases.single;
+  final periodMatches =
+      phase.billingPeriod == expectedPeriod ||
+      (expectedPeriod == 'P1Y' && phase.billingPeriod == 'P12M');
+  return periodMatches &&
+      phase.recurrenceMode == RecurrenceMode.infiniteRecurring;
+}
+
+/// Select the single standard rate the launch screen can describe accurately.
+@visibleForTesting
+List<ProductDetails> selectZenitProProducts(
+  Iterable<ProductDetails> products, {
+  required bool isAndroid,
+}) {
+  final selected = <ProductDetails>[];
+  for (final id in _proProductOrder) {
+    final matches = products
+        .where(
+          (p) =>
+              p.id == id &&
+              (!isAndroid ||
+                  (p is GooglePlayProductDetails && _isRegularPlayOffer(p))),
+        )
+        .take(2)
+        .toList();
+    if (matches.length == 1) selected.add(matches.single);
+  }
+  return selected;
+}
 
 const zenitFreeHabitLimit = 5;
 const zenitFreeActiveTaskLimit = 10;
@@ -106,7 +167,15 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
   Future<void>? _ownershipRefresh;
   bool _storeHasPro = false;
+  bool _hasPendingPlayPro = false;
+  bool _launchingPurchase = false;
   bool? _testingOverride;
+  static const _debugProEnabled =
+      kDebugMode && bool.fromEnvironment('ZENIT_DEBUG_PRO');
+
+  bool get _hasPro =>
+      (kDebugMode ? _testingOverride : null) ??
+      (_debugProEnabled || _storeHasPro);
 
   @override
   Future<bool> build() async {
@@ -116,8 +185,9 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
     });
     // The old shared flag could contain a simulated or expired purchase.
     _storeHasPro =
-        Platform.isIOS && (await SecureStorageHelper.getBool(_iosProKey) ?? false);
-    return _storeHasPro;
+        Platform.isIOS &&
+        (await SecureStorageHelper.getBool(_iosProKey) ?? false);
+    return _hasPro;
   }
 
   Future<bool> isStoreAvailable() async {
@@ -148,17 +218,10 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
 
     if (response.error != null || response.productDetails.isEmpty) return [];
 
-    // Sort into a consistent order: monthly → yearly → lifetime
-    final order = [
-      zenitProMonthlyProductId,
-      zenitProYearlyProductId,
-      zenitProLifetimeProductId,
-    ];
-
-    final sorted = [...response.productDetails]
-      ..sort((a, b) => order.indexOf(a.id).compareTo(order.indexOf(b.id)));
-
-    return sorted;
+    return selectZenitProProducts(
+      response.productDetails,
+      isAndroid: Platform.isAndroid,
+    );
   }
 
   // KEPT for backward compat
@@ -173,16 +236,45 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
 
   // CHANGED: was buyProLifetime(). Now takes any ProductDetails.
   Future<void> buyPro(ProductDetails product) async {
-    final isAvailable = await isStoreAvailable();
-    if (!isAvailable) {
-      throw StateError('Store is not available on this device.');
+    if (_launchingPurchase) {
+      throw StateError('A purchase is already opening.');
     }
-    _startPurchaseListener();
+    if (!_proProductIds.contains(product.id) ||
+        (Platform.isAndroid &&
+            (product is! GooglePlayProductDetails ||
+                !_isRegularPlayOffer(product)))) {
+      throw StateError('This plan is not available. Refresh and try again.');
+    }
+    _launchingPurchase = true;
+    try {
+      if (!await isStoreAvailable()) {
+        throw StateError('Store is not available on this device.');
+      }
+      _startPurchaseListener();
+      if (Platform.isAndroid) {
+        await _refreshPlayOwnership();
+        if (_storeHasPro) {
+          throw StateError('ZENiT Pro is already active on this Play account.');
+        }
+        if (_hasPendingPlayPro) {
+          throw StateError(
+            'A Pro payment is pending. Check Google Play before retrying.',
+          );
+        }
+      }
 
-    final purchaseParam = PurchaseParam(productDetails: product);
-
-    // Both subscriptions and non-consumables use buyNonConsumable on Android
-    await _iap.buyNonConsumable(purchaseParam: purchaseParam);
+      // The Android plugin forwards the offer token on GooglePlayProductDetails.
+      final started = await _iap.buyNonConsumable(
+        purchaseParam: PurchaseParam(productDetails: product),
+      );
+      if (!started) {
+        throw StateError(
+          'The store did not open checkout. Refresh and try again.',
+        );
+      }
+    } finally {
+      _launchingPurchase = false;
+    }
   }
 
   // KEPT for backward compat — just calls buyPro with the lifetime product
@@ -231,11 +323,17 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
 
   Future<void> _queryPlayOwnership() async {
     await future;
-    final play = _iap.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+    final play = _iap
+        .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
     final result = await play.queryPastPurchases();
     final error = result.error;
     if (error != null) throw StateError(error.message);
     final owned = result.pastPurchases.where(_isCompletedProPurchase).toList();
+    _hasPendingPlayPro = result.pastPurchases.any(
+      (purchase) =>
+          _proProductIds.contains(purchase.productID) &&
+          purchase.status == PurchaseStatus.pending,
+    );
     _storeHasPro = owned.isNotEmpty;
     _publishAccess();
     for (final purchase in owned) {
@@ -377,7 +475,7 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
   }
 
   void _publishAccess() {
-    final hasPro = kDebugMode ? _testingOverride ?? _storeHasPro : _storeHasPro;
+    final hasPro = _hasPro;
     if (ref.mounted && state.value != hasPro) state = AsyncData(hasPro);
   }
 
