@@ -61,10 +61,17 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = if (hasCompleteReleaseSigning)
-                signingConfigs.getByName("release")
-            else
-                signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        if (!hasCompleteReleaseSigning) {
+            throw GradleException(
+                "Release signing requires android/key.properties and the configured upload keystore."
+            )
         }
     }
 }
