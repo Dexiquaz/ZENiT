@@ -57,12 +57,13 @@ class DatabaseHelper {
       path,
       password: encryptionKey,
       version: 9,
-      onCreate: _onCreate,
+      onCreate: createSchema,
       onUpgrade: upgradeSchema,
     );
   }
 
-  Future<void> _onCreate(Database db, int version) async {
+  @visibleForTesting
+  static Future<void> createSchema(Database db, int version) async {
     await db.execute('''
       CREATE TABLE habits(
         id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, description TEXT,
@@ -103,8 +104,6 @@ class DatabaseHelper {
     await db.insert('projects', {'name': 'WORK'});
   }
 
-
-
   static Future<void> _createJournalTable(Database db) => db.execute('''
     CREATE TABLE journal_entries(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -120,7 +119,6 @@ class DatabaseHelper {
     int oldVersion,
     int newVersion,
   ) async {
-
     if (oldVersion < 3) {
       final taskColumns = await db.rawQuery('PRAGMA table_info(tasks)');
       final hasPinnedColumn = taskColumns.any((c) => c['name'] == 'is_pinned');
@@ -346,18 +344,18 @@ class DatabaseHelper {
     );
   }
 
-  Future<void> deleteAllData() async {
-    final db = await database;
-    await db.transaction((txn) async {
-      await txn.delete('habits');
-      await txn.delete('tasks');
-      await txn.delete('focus_sessions');
-      await txn.delete('projects');
-      await txn.delete('journal_entries');
+  Future<void> deleteAllData() async =>
+      (await database).transaction(resetUserData);
 
-      await txn.insert('projects', {'name': 'PERSONAL'});
-      await txn.insert('projects', {'name': 'WORK'});
-    });
+  /// Clears app data and restores default projects inside the caller's transaction.
+  static Future<void> resetUserData(DatabaseExecutor txn) async {
+    await txn.delete('focus_sessions');
+    await txn.delete('habits');
+    await txn.delete('tasks');
+    await txn.delete('projects');
+    await txn.delete('journal_entries');
+    await txn.insert('projects', {'name': 'PERSONAL'});
+    await txn.insert('projects', {'name': 'WORK'});
   }
 
   // ── Journal ──

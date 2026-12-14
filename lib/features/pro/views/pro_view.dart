@@ -27,6 +27,11 @@ class _ProViewState extends ConsumerState<ProView> {
     final isDevMode = kDebugMode && (ref.watch(devModeProvider).value ?? false);
 
     final isPro = proState.hasValue ? proState.value! : false;
+    final selectedAvailable =
+        productsState.value?.any(
+          (product) => product.id == _selectedProductId,
+        ) ??
+        false;
     final storeUnavailable =
         storeAvailabilityState.hasValue && !storeAvailabilityState.value!;
 
@@ -75,11 +80,12 @@ class _ProViewState extends ConsumerState<ProView> {
                         const SizedBox(width: 8),
                         Text(
                           'DEVELOPER MODE',
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.2,
+                              ),
                         ),
                         const Spacer(),
                         Container(
@@ -95,13 +101,16 @@ class _ProViewState extends ConsumerState<ProView> {
                           ),
                           child: Text(
                             isPro ? 'PRO ACTIVE' : 'FREE TIER',
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: isPro
-                                  ? Theme.of(context).colorScheme.onPrimary
-                                  : Theme.of(context).colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: isPro
+                                      ? Theme.of(context).colorScheme.onPrimary
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 10,
+                                ),
                           ),
                         ),
                       ],
@@ -242,7 +251,7 @@ class _ProViewState extends ConsumerState<ProView> {
                         product: product,
                         isSelected: _selectedProductId == product.id,
                         isBuying: _buyingProductId == product.id,
-                        onTap: _buyingProductId != null
+                        onTap: _buyingProductId != null || _restoring
                             ? null
                             : () => setState(
                                 () => _selectedProductId = product.id,
@@ -259,8 +268,9 @@ class _ProViewState extends ConsumerState<ProView> {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed:
-                    _selectedProductId == null ||
+                    !selectedAvailable ||
                         _buyingProductId != null ||
+                        _restoring ||
                         storeUnavailable
                     ? null
                     : () => _buySelected(context),
@@ -282,7 +292,8 @@ class _ProViewState extends ConsumerState<ProView> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: _restoring || storeUnavailable
+                onPressed:
+                    _restoring || _buyingProductId != null || storeUnavailable
                     ? null
                     : () => _restorePurchases(context),
                 icon: _restoring
@@ -341,7 +352,7 @@ class _ProViewState extends ConsumerState<ProView> {
 
   Future<void> _buySelected(BuildContext context) async {
     final productId = _selectedProductId;
-    if (productId == null) return;
+    if (productId == null || _buyingProductId != null || _restoring) return;
 
     final products = ref.read(allProProductsProvider).value ?? [];
     final product = products.cast<ProductDetails?>().firstWhere(
@@ -369,12 +380,15 @@ class _ProViewState extends ConsumerState<ProView> {
   }
 
   Future<void> _restorePurchases(BuildContext context) async {
+    if (_restoring || _buyingProductId != null) return;
     setState(() => _restoring = true);
     try {
       await ref.read(proAccessProvider.notifier).restorePurchases();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Purchase restore checked with the store.')),
+        const SnackBar(
+          content: Text('Purchase restore checked with the store.'),
+        ),
       );
     } catch (error) {
       if (!context.mounted) return;
