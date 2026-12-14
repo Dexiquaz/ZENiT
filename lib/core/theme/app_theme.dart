@@ -1,8 +1,37 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTheme {
+  static TextStyle _outfit({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+  }) => TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+    letterSpacing: letterSpacing,
+    height: height,
+  );
+
+  static TextStyle _inter({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+  }) => TextStyle(
+    fontFamily: 'Inter',
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+    letterSpacing: letterSpacing,
+    height: height,
+  );
+
   // Brand Colors used in theme
   static const Color primary = AppColors.primary;
   static const Color background = AppColors.background;
@@ -25,35 +54,36 @@ class AppTheme {
       ),
 
       // Modern Typography
-      textTheme: GoogleFonts.outfitTextTheme(ThemeData.dark().textTheme)
+      textTheme: ThemeData.dark().textTheme
+          .apply(fontFamily: 'Outfit')
           .copyWith(
-            headlineLarge: GoogleFonts.outfit(
+            headlineLarge: _outfit(
               fontSize: 32,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
               letterSpacing: -0.5,
             ),
-            headlineMedium: GoogleFonts.outfit(
+            headlineMedium: _outfit(
               fontSize: 24,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
-            titleLarge: GoogleFonts.outfit(
+            titleLarge: _outfit(
               fontSize: 18,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
-            bodyLarge: GoogleFonts.inter(
+            bodyLarge: _inter(
               fontSize: 16,
               color: AppColors.textPrimary,
               height: 1.5,
             ),
-            bodyMedium: GoogleFonts.inter(
+            bodyMedium: _inter(
               fontSize: 14,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
-            labelLarge: GoogleFonts.inter(
+            labelLarge: _inter(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
@@ -66,7 +96,7 @@ class AppTheme {
         backgroundColor: background,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.outfit(
+        titleTextStyle: _outfit(
           fontSize: 18,
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
@@ -101,7 +131,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: primary, width: 1.5),
         ),
-        hintStyle: GoogleFonts.inter(color: AppColors.textDim, fontSize: 14),
+        hintStyle: _inter(color: AppColors.textDim, fontSize: 14),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 12,
@@ -117,10 +147,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: _inter(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -136,16 +163,13 @@ class AppTheme {
         indicatorColor: primary.withValues(alpha: 0.1),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return GoogleFonts.inter(
+            return _inter(
               fontSize: 12,
               fontWeight: FontWeight.bold,
               color: primary,
             );
           }
-          return GoogleFonts.inter(
-            fontSize: 12,
-            color: AppColors.textSecondary,
-          );
+          return _inter(fontSize: 12, color: AppColors.textSecondary);
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -161,12 +185,12 @@ class AppTheme {
         unselectedIconTheme: const IconThemeData(
           color: AppColors.textSecondary,
         ),
-        selectedLabelTextStyle: GoogleFonts.inter(
+        selectedLabelTextStyle: _inter(
           fontSize: 11,
           fontWeight: FontWeight.bold,
           color: primary,
         ),
-        unselectedLabelTextStyle: GoogleFonts.inter(
+        unselectedLabelTextStyle: _inter(
           fontSize: 11,
           color: AppColors.textSecondary,
         ),
@@ -180,24 +204,24 @@ class AppTheme {
         hourMinuteTextColor: AppColors.textPrimary,
         dayPeriodColor: AppColors.elevated,
         dayPeriodTextColor: AppColors.textPrimary,
-        helpTextStyle: GoogleFonts.inter(
+        helpTextStyle: _inter(
           fontSize: 12,
           fontWeight: FontWeight.w700,
           color: AppColors.textSecondary,
           letterSpacing: 0.8,
         ),
-        hourMinuteTextStyle: GoogleFonts.outfit(
+        hourMinuteTextStyle: _outfit(
           fontSize: 40,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
           height: 1,
         ),
-        dialTextStyle: GoogleFonts.inter(
+        dialTextStyle: _inter(
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
-        dayPeriodTextStyle: GoogleFonts.inter(
+        dayPeriodTextStyle: _inter(
           fontSize: 14,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
@@ -227,35 +251,36 @@ class AppTheme {
         outline: Colors.grey.shade300,
       ),
 
-      textTheme: GoogleFonts.outfitTextTheme(ThemeData.light().textTheme)
+      textTheme: ThemeData.light().textTheme
+          .apply(fontFamily: 'Outfit')
           .copyWith(
-            headlineLarge: GoogleFonts.outfit(
+            headlineLarge: _outfit(
               fontSize: 32,
               fontWeight: FontWeight.bold,
               color: Colors.grey.shade900,
               letterSpacing: -0.5,
             ),
-            headlineMedium: GoogleFonts.outfit(
+            headlineMedium: _outfit(
               fontSize: 24,
               fontWeight: FontWeight.w600,
               color: Colors.grey.shade900,
             ),
-            titleLarge: GoogleFonts.outfit(
+            titleLarge: _outfit(
               fontSize: 18,
               fontWeight: FontWeight.w600,
               color: Colors.grey.shade900,
             ),
-            bodyLarge: GoogleFonts.inter(
+            bodyLarge: _inter(
               fontSize: 16,
               color: Colors.grey.shade900,
               height: 1.5,
             ),
-            bodyMedium: GoogleFonts.inter(
+            bodyMedium: _inter(
               fontSize: 14,
               color: Colors.grey.shade600,
               height: 1.4,
             ),
-            labelLarge: GoogleFonts.inter(
+            labelLarge: _inter(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: Colors.grey.shade600,
@@ -267,7 +292,7 @@ class AppTheme {
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.outfit(
+        titleTextStyle: _outfit(
           fontSize: 18,
           fontWeight: FontWeight.bold,
           color: Colors.grey.shade900,
@@ -302,7 +327,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: primary, width: 1.5),
         ),
-        hintStyle: GoogleFonts.inter(color: Colors.grey.shade500, fontSize: 14),
+        hintStyle: _inter(color: Colors.grey.shade500, fontSize: 14),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 12,
@@ -318,10 +343,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: _inter(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -337,13 +359,13 @@ class AppTheme {
         indicatorColor: primary.withValues(alpha: 0.1),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return GoogleFonts.inter(
+            return _inter(
               fontSize: 12,
               fontWeight: FontWeight.bold,
               color: primary,
             );
           }
-          return GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600);
+          return _inter(fontSize: 12, color: Colors.grey.shade600);
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -357,12 +379,12 @@ class AppTheme {
         backgroundColor: Colors.white,
         selectedIconTheme: const IconThemeData(color: primary),
         unselectedIconTheme: IconThemeData(color: Colors.grey.shade400),
-        selectedLabelTextStyle: GoogleFonts.inter(
+        selectedLabelTextStyle: _inter(
           fontSize: 11,
           fontWeight: FontWeight.bold,
           color: primary,
         ),
-        unselectedLabelTextStyle: GoogleFonts.inter(
+        unselectedLabelTextStyle: _inter(
           fontSize: 11,
           color: Colors.grey.shade600,
         ),
@@ -376,24 +398,24 @@ class AppTheme {
         hourMinuteTextColor: Colors.grey.shade900,
         dayPeriodColor: Colors.grey.shade100,
         dayPeriodTextColor: Colors.grey.shade900,
-        helpTextStyle: GoogleFonts.inter(
+        helpTextStyle: _inter(
           fontSize: 12,
           fontWeight: FontWeight.w700,
           color: Colors.grey.shade600,
           letterSpacing: 0.8,
         ),
-        hourMinuteTextStyle: GoogleFonts.outfit(
+        hourMinuteTextStyle: _outfit(
           fontSize: 40,
           fontWeight: FontWeight.w600,
           color: Colors.grey.shade900,
           height: 1,
         ),
-        dialTextStyle: GoogleFonts.inter(
+        dialTextStyle: _inter(
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: Colors.grey.shade900,
         ),
-        dayPeriodTextStyle: GoogleFonts.inter(
+        dayPeriodTextStyle: _inter(
           fontSize: 14,
           fontWeight: FontWeight.w700,
           color: Colors.grey.shade900,
