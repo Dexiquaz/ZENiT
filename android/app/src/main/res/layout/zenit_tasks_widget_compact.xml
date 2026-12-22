@@ -5,7 +5,8 @@
     android:layout_height="match_parent"
     android:background="@drawable/zenit_widget_background"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,23 +19,22 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:letterSpacing="0.10"
             android:maxLines="1"
-            android:text="TODAY"
-            android:textColor="#C4B5FD"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:text="Today"
+            android:textColor="#B0B8FF"
+            android:textSize="12sp"
+            android:includeFontPadding="false" />
         <TextView
             android:id="@+id/zenit_tasks_widget_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/zenit_widget_pill"
             android:paddingHorizontal="7dp"
-            android:paddingVertical="3dp"
-            android:text="3 LEFT"
-            android:textColor="#C4B5FD"
-            android:textSize="9sp"
-            android:textStyle="bold" />
+            android:paddingVertical="2dp"
+            android:text="3 left"
+            android:textColor="#B0B8FF"
+            android:textSize="12sp"
+            android:includeFontPadding="false" />
     </LinearLayout>
 
     <LinearLayout
@@ -48,8 +48,8 @@
         <LinearLayout
             android:id="@+id/zenit_task_row_1"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:minHeight="20dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone">
@@ -63,14 +63,14 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Plan the week"
-                android:textColor="#F4F1FA"
+                android:textColor="#F1F1F3"
                 android:textSize="12sp" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/zenit_task_row_2"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:minHeight="20dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone">
@@ -84,7 +84,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Review today's notes"
-                android:textColor="#F4F1FA"
+                android:textColor="#F1F1F3"
                 android:textSize="12sp" />
         </LinearLayout>
         <LinearLayout
@@ -97,7 +97,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:text="All clear for today."
+            android:text="No open tasks"
             android:textColor="#B5B1C2"
             android:textSize="12sp"
             android:visibility="gone" />
@@ -118,15 +118,7 @@
             android:maxLines="2"
             android:text="See your tasks at a glance."
             android:textColor="#C4C0CC"
-            android:textSize="11sp" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:text="UPGRADE TO PRO  →"
-            android:textColor="#A5B4FC"
-            android:textSize="9sp"
-            android:textStyle="bold" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView
@@ -135,8 +127,8 @@
         android:layout_height="wrap_content"
         android:layout_gravity="end"
         android:layout_marginTop="3dp"
-        android:text="OPEN TASKS  →"
+        android:text="Open tasks"
         android:textColor="#A5B4FC"
-        android:textSize="9sp"
-        android:textStyle="bold" />
+        android:textSize="12sp"
+        android:includeFontPadding="false" />
 </LinearLayout>

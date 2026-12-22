@@ -81,7 +81,7 @@ class ZenTimerState {
   }
 
   String get phaseLabel {
-    return phase == FocusSessionPhase.focus ? 'FOCUS' : 'BREAK';
+    return phase == FocusSessionPhase.focus ? 'Focus' : 'Break';
   }
 
   bool get hasLinkedTask =>

@@ -39,10 +39,22 @@ class ZenitTasksWidgetProvider : HomeWidgetProvider() {
             val compact = buildViews(context, widgetData, pendingIntent, expanded = false)
             val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val expanded = buildViews(context, widgetData, pendingIntent, expanded = true)
+                val tallCompact = buildViews(context, widgetData, pendingIntent, expanded = false).apply {
+                    setInt(R.id.zenit_task_text_1, "setMaxLines", 2)
+                    setInt(R.id.zenit_task_text_2, "setMaxLines", 2)
+                }
+                val tallExpanded = buildViews(context, widgetData, pendingIntent, expanded = true).apply {
+                    setInt(R.id.zenit_task_text_1, "setMaxLines", 3)
+                    setInt(R.id.zenit_task_text_2, "setMaxLines", 3)
+                    setInt(R.id.zenit_task_text_3, "setMaxLines", 3)
+                }
+
                 RemoteViews(
                     mapOf(
                         SizeF(180f, 110f) to compact,
-                        SizeF(250f, 170f) to expanded,
+                        SizeF(180f, 168f) to tallCompact,
+                        SizeF(250f, 184f) to expanded,
+                        SizeF(250f, 288f) to tallExpanded,
                     ),
                 )
             } else {
@@ -58,8 +70,8 @@ class ZenitTasksWidgetProvider : HomeWidgetProvider() {
         pendingIntent: android.app.PendingIntent,
         expanded: Boolean,
     ): RemoteViews {
-        val title = widgetData.getString(TITLE_KEY, "TODAY") ?: "TODAY"
-        val count = widgetData.getString(COUNT_KEY, "0 LEFT") ?: "0 LEFT"
+        val title = widgetData.getString(TITLE_KEY, "Today") ?: "Today"
+        val count = widgetData.getString(COUNT_KEY, "0 left") ?: "0 left"
         val task1 = widgetData.getString(TASK1_KEY, "") ?: ""
         val task2 = widgetData.getString(TASK2_KEY, "") ?: ""
         val task3 = widgetData.getString(TASK3_KEY, "") ?: ""
@@ -75,11 +87,11 @@ class ZenitTasksWidgetProvider : HomeWidgetProvider() {
                 views.setViewVisibility(R.id.zenit_tasks_widget_items_container, View.GONE)
                 views.setViewVisibility(R.id.zenit_tasks_widget_locked_container, View.VISIBLE)
                 views.setTextViewText(R.id.zenit_tasks_widget_body, body)
-                views.setTextViewText(R.id.zenit_tasks_widget_action, "UNLOCK TASKS  →")
+                views.setTextViewText(R.id.zenit_tasks_widget_action, "View Pro")
             } else {
                 views.setViewVisibility(R.id.zenit_tasks_widget_locked_container, View.GONE)
                 views.setViewVisibility(R.id.zenit_tasks_widget_items_container, View.VISIBLE)
-                views.setTextViewText(R.id.zenit_tasks_widget_action, "OPEN TASKS  →")
+                views.setTextViewText(R.id.zenit_tasks_widget_action, "Open tasks")
 
                 var hasAnyTask = false
 

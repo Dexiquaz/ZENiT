@@ -39,22 +39,9 @@ class _ProViewState extends ConsumerState<ProView> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          // ── Header ──────────────────────────────────────────────────────────
-          Text(
-            isPro ? 'YOU\'RE ALL SET' : 'UNLOCK ZENIT PRO',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-              letterSpacing: 1.4,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isPro
-                ? 'All premium features are unlocked on this device.'
-                : 'Unlock more ways to plan and focus.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          if (!isPro)
+            Text('Plan without task or habit limits',
+              style: Theme.of(context).textTheme.titleLarge),
           if (isDevMode) ...[
             const SizedBox(height: 16),
             Card(
@@ -79,12 +66,12 @@ class _ProViewState extends ConsumerState<ProView> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'DEVELOPER MODE',
+                          'Developer mode',
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(
                                 color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0,
                               ),
                         ),
                         const Spacer(),
@@ -100,7 +87,7 @@ class _ProViewState extends ConsumerState<ProView> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            isPro ? 'PRO ACTIVE' : 'FREE TIER',
+                            isPro ? 'Pro active' : 'Free tier',
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: isPro
@@ -108,8 +95,8 @@ class _ProViewState extends ConsumerState<ProView> {
                                       : Theme.of(
                                           context,
                                         ).colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
                                 ),
                           ),
                         ),
@@ -118,8 +105,8 @@ class _ProViewState extends ConsumerState<ProView> {
                     const SizedBox(height: 8),
                     Text(
                       isPro
-                          ? 'Simulated Pro is enabled. All pro gates and limits are unlocked.'
-                          : 'Simulated Free Tier is active. 5 habits & 10 tasks limit, locked ambient view.',
+                          ? 'Simulated Pro is enabled for local testing.'
+                          : 'Free testing limits: 5 habits, 10 tasks, and no Ambient view.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
@@ -135,8 +122,8 @@ class _ProViewState extends ConsumerState<ProView> {
                               SnackBar(
                                 content: Text(
                                   !isPro
-                                      ? 'ZENiT Pro unlocked (Dev Mode).'
-                                      : 'ZENiT Pro locked (Free Tier test).',
+                                      ? 'Pro enabled for this test.'
+                                      : 'Pro disabled. Free limits are active.',
                                 ),
                                 duration: const Duration(seconds: 2),
                               ),
@@ -151,8 +138,8 @@ class _ProViewState extends ConsumerState<ProView> {
                         ),
                         label: Text(
                           isPro
-                              ? 'SIMULATE FREE TIER (TEST LIMITS)'
-                              : 'SIMULATE ZENiT PRO (UNLIMITED)',
+                              ? 'Simulate free plan'
+                              : 'Simulate Pro for testing',
                         ),
                       ),
                     ),
@@ -173,7 +160,7 @@ class _ProViewState extends ConsumerState<ProView> {
                   Text(
                     "What's included",
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -282,7 +269,7 @@ class _ProViewState extends ConsumerState<ProView> {
                       )
                     : const Icon(Icons.workspace_premium_outlined),
                 label: Text(
-                  _buyingProductId != null ? 'PROCESSING...' : 'GET PRO',
+                  _buyingProductId != null ? 'Processing…' : 'Get Pro',
                 ),
               ),
             ),
@@ -303,7 +290,7 @@ class _ProViewState extends ConsumerState<ProView> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.restore),
-                label: Text(_restoring ? 'RESTORING...' : 'RESTORE PURCHASES'),
+                label: Text(_restoring ? 'Restoring…' : 'Restore purchases'),
               ),
             ),
             const SizedBox(height: 16),
@@ -320,7 +307,7 @@ class _ProViewState extends ConsumerState<ProView> {
           // ── Already pro ─────────────────────────────────────────────────────
           if (isPro)
             Card(
-              color: Theme.of(context).colorScheme.primaryContainer,
+              color: Theme.of(context).colorScheme.surface,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Row(
@@ -336,7 +323,7 @@ class _ProViewState extends ConsumerState<ProView> {
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(
                             context,
-                          ).colorScheme.onPrimaryContainer,
+                          ).colorScheme.onSurface,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -432,9 +419,9 @@ class _PricingTile extends StatelessWidget {
   String? get _badge {
     switch (product.id) {
       case zenitProYearlyProductId:
-        return 'BEST VALUE';
+        return null;
       case zenitProLifetimeProductId:
-        return 'ONE-TIME';
+        return 'One-time';
       default:
         return null;
     }
@@ -509,7 +496,7 @@ class _PricingTile extends StatelessWidget {
                         Text(
                           _label,
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         if (badge != null) ...[
                           const SizedBox(width: 8),
@@ -527,8 +514,8 @@ class _PricingTile extends StatelessWidget {
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     color: colorScheme.onPrimary,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 9,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
                                   ),
                             ),
                           ),
@@ -550,7 +537,7 @@ class _PricingTile extends StatelessWidget {
               Text(
                 product.price,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: isSelected ? colorScheme.primary : null,
                 ),
               ),

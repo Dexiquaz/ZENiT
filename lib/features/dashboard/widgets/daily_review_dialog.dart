@@ -15,7 +15,7 @@ class DailyReviewDialog extends ConsumerWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const DailyReviewDialog(),
+      builder: (_) => const SingleChildScrollView(child: DailyReviewDialog()),
     );
   }
 
@@ -27,7 +27,7 @@ class DailyReviewDialog extends ConsumerWidget {
     final habitState = ref.watch(habitListProvider);
 
     final today = DateTime.now();
-    final dateStr = DateFormat('EEE • MMM d').format(today).toUpperCase();
+    final dateStr = DateFormat('EEE, MMM d').format(today);
 
     final tasks = taskState.value ?? [];
     final completedTasks = tasks.where((t) => t.completed).length;
@@ -45,15 +45,15 @@ class DailyReviewDialog extends ConsumerWidget {
     final focusTimeStr = hours > 0 ? '${hours}h ${mins}m' : '${mins}m';
 
     // Contextual Win
-    String winText = 'You showed up and moved the needle today. Every session counts.';
+    String winText = 'Focus time today: $focusTimeStr';
     if (todayFocusMinutes >= 60) {
-      winText = 'Outstanding deep work today! You logged over an hour of dedicated focus.';
+      winText = 'You logged $focusTimeStr of focus today.';
     } else if (totalTasks > 0 && completedTasks == totalTasks) {
-      winText = 'Clean sweep! You finished all your planned tasks for the day.';
+      winText = 'Every task on your list is complete';
     } else if (totalHabits > 0 && completedHabits == totalHabits) {
-      winText = 'Perfect habit streak! You completed 100% of your daily routines today.';
+      winText = 'You completed all of your habits today.';
     } else if (completedTasks >= 3) {
-      winText = 'High momentum: You completed $completedTasks tasks today.';
+      winText = 'Completed tasks: $completedTasks';
     }
 
     final pendingTasks = tasks.where((t) => !t.completed).length;
@@ -99,17 +99,17 @@ class DailyReviewDialog extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'DAILY REVIEW',
+                    'Daily review',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.primary,
-                      letterSpacing: 2.0,
-                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     dateStr,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -122,26 +122,20 @@ class DailyReviewDialog extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: _MetricCard(
-                  icon: Icons.timer_outlined,
-                  value: focusTimeStr,
-                  label: 'FOCUS TIME',
-                ),
+                child: _MetricCard(value: focusTimeStr, label: 'Focus time'),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _MetricCard(
-                  icon: Icons.checklist_rtl_outlined,
                   value: '$completedTasks / $totalTasks',
-                  label: 'TASKS DONE',
+                  label: 'Tasks done',
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _MetricCard(
-                  icon: Icons.track_changes_outlined,
                   value: '$completedHabits / $totalHabits',
-                  label: 'HABITS KEPT',
+                  label: 'Habits kept',
                 ),
               ),
             ],
@@ -154,9 +148,7 @@ class DailyReviewDialog extends ConsumerWidget {
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: theme.colorScheme.primary.withAlpha(50),
-              ),
+              side: BorderSide(color: theme.colorScheme.primary.withAlpha(50)),
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -172,11 +164,11 @@ class DailyReviewDialog extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'TODAY\'S WIN',
+                        'Today’s win',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
                         ),
                       ),
                     ],
@@ -217,18 +209,18 @@ class DailyReviewDialog extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'TOMORROW',
+                          'Tomorrow',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.secondary,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           pendingTasks > 0
-                              ? 'You have $pendingTasks remaining tasks carrying forward.'
-                              : 'All caught up! You have a clean slate for tomorrow.',
+                              ? 'You have $pendingTasks tasks left to plan for tomorrow.'
+                              : 'Nothing is left on your task list for tomorrow.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -251,7 +243,7 @@ class DailyReviewDialog extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text('DONE FOR TODAY'),
+            child: const Text('Done for today'),
           ),
         ],
       ),
@@ -260,15 +252,10 @@ class DailyReviewDialog extends ConsumerWidget {
 }
 
 class _MetricCard extends StatelessWidget {
-  final IconData icon;
   final String value;
   final String label;
 
-  const _MetricCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
+  const _MetricCard({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -281,26 +268,25 @@ class _MetricCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
         child: Column(
           children: [
-            Icon(icon, size: 20, color: theme.colorScheme.primary),
-            const SizedBox(height: 8),
             Text(
               value,
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               label,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: theme.colorScheme.outline,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
             ),
           ],
         ),

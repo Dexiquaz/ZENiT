@@ -116,7 +116,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/more',
         builder: (context, state) => Scaffold(
           appBar: AppBar(
-            title: const Text('MORE'),
+            title: const Text('More'),
             leading: BackButton(onPressed: () => context.pop()),
           ),
           body: const MoreView(),
@@ -126,7 +126,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/settings',
         builder: (context, state) => Scaffold(
           appBar: AppBar(
-            title: const Text('SETTINGS'),
+            title: const Text('Settings'),
             leading: BackButton(onPressed: () => context.pop()),
           ),
           body: const SettingsView(),
@@ -136,7 +136,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/pro',
         builder: (context, state) => Scaffold(
           appBar: AppBar(
-            title: const Text('ZENiT PRO'),
+            title: const Text('ZENiT Pro'),
             leading: BackButton(onPressed: () => context.pop()),
           ),
           body: const ProView(),
@@ -146,7 +146,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/upgrade',
         builder: (context, state) => Scaffold(
           appBar: AppBar(
-            title: const Text('UPGRADE TO PRO'),
+            title: const Text('Pro plan'),
             leading: BackButton(
               onPressed: () {
                 if (context.canPop()) {
@@ -326,7 +326,7 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
                     'ZENiT failed to start',
                     style: TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
                   ),

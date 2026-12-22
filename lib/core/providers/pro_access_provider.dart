@@ -358,7 +358,7 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
     return const ProGateDecision(
       allowed: false,
       reason: ProGateReason.noProEntitlement,
-      message: 'Upgrade to ZENiT Pro to use reminders and notifications.',
+      message: 'Reminders and notifications are included with ZENiT Pro.',
     );
   }
 
@@ -376,7 +376,7 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
         allowed: false,
         reason: ProGateReason.freeLimitReached,
         message:
-            'Free plan limit reached: up to 5 habits. Upgrade to ZENiT Pro for unlimited habits.',
+            'The free plan allows up to 5 habits. ZENiT Pro removes this limit.',
       );
     }
     return const ProGateDecision(allowed: true);
@@ -396,7 +396,7 @@ class ProAccessNotifier extends AsyncNotifier<bool> {
         allowed: false,
         reason: ProGateReason.freeLimitReached,
         message:
-            'Free plan limit reached: up to 10 active tasks. Upgrade to ZENiT Pro for unlimited tasks.',
+            'The free plan allows up to 10 active tasks. ZENiT Pro removes this limit.',
       );
     }
     return const ProGateDecision(allowed: true);

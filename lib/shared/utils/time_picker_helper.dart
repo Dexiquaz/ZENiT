@@ -60,13 +60,13 @@ class _CupertinoStyleTimePickerState extends State<_CupertinoStyleTimePicker> {
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(
-                    'CANCEL',
+                    'Cancel',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
-                Text('SELECT TIME', style: theme.textTheme.titleLarge),
+                Text('Select time', style: theme.textTheme.titleLarge),
                 TextButton(
                   onPressed: () {
                     Navigator.pop(
@@ -78,7 +78,7 @@ class _CupertinoStyleTimePickerState extends State<_CupertinoStyleTimePicker> {
                     'OK',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -126,7 +126,7 @@ class _CupertinoStyleTimePickerState extends State<_CupertinoStyleTimePicker> {
                     ':',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontSize: 32,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),

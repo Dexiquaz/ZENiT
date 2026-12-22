@@ -13,6 +13,7 @@ class AppColors {
 
   // Sophisticated Accents
   static const Color primary = Color(0xFF818CF8); // Soft Indigo
+  static const Color primaryLight = Color(0xFF4E5CAA);
   static const Color secondary = Color(0xFF94A3B8); // Cool Slate
   static const Color accent = Color(0xFF38BDF8); // Sky Blue
 

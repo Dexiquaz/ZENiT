@@ -193,8 +193,8 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 color: mutedPrimary,
-                                letterSpacing: 3,
-                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0,
+                                fontWeight: FontWeight.w600,
                               ),
                         ),
                         const SizedBox(height: 20),
@@ -214,7 +214,7 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                                 style: Theme.of(context).textTheme.displaySmall
                                     ?.copyWith(
                                       color: strongText.withValues(alpha: 0.7),
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w600,
                                     ),
                               ),
                             ),
@@ -244,7 +244,7 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                     color: strongText,
                                   ),
                             ),
@@ -313,7 +313,7 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                                   _showControlsTemporarily();
                                 },
                                 icon: const Icon(Icons.pause),
-                                label: const Text('PAUSE'),
+                                label: const Text('Pause'),
                               )
                             else
                               FilledButton.icon(
@@ -324,7 +324,7 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                                       }
                                     : null,
                                 icon: const Icon(Icons.play_arrow),
-                                label: const Text('RESUME'),
+                                label: const Text('Resume'),
                               ),
                             OutlinedButton.icon(
                               onPressed: state.hasStarted
@@ -334,7 +334,7 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                                     }
                                   : null,
                               icon: const Icon(Icons.skip_next),
-                              label: const Text('SKIP'),
+                              label: const Text('Skip'),
                             ),
                             OutlinedButton.icon(
                               onPressed: state.hasStarted
@@ -348,14 +348,14 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                                     }
                                   : null,
                               icon: const Icon(Icons.stop_circle_outlined),
-                              label: const Text('END'),
+                              label: const Text('End'),
                             ),
                             OutlinedButton.icon(
                               onPressed: closeAmbient,
                               icon: const Icon(
                                 Icons.dashboard_customize_outlined,
                               ),
-                              label: const Text('DETAILS'),
+                              label: const Text('Details'),
                             ),
                           ],
                         ),
@@ -386,8 +386,8 @@ class _ClockPanel extends StatelessWidget {
         value,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.displayLarge?.copyWith(
-          fontWeight: FontWeight.w900,
-          letterSpacing: 4,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
           color: textColor,
         ),
       ),

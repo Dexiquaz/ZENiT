@@ -91,9 +91,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('YOUR PRIORITIES'), findsOneWidget);
-    expect(find.text('TODAY\'S HABITS'), findsOneWidget);
-    expect(find.text('NEXT FOCUS SPRINT'), findsOneWidget);
-    expect(find.text('EVENING REVIEW'), findsOneWidget);
+    expect(find.text('Your priorities'), findsOneWidget);
+    expect(find.text('Today’s habits'), findsOneWidget);
+    expect(find.text('Next focus sprint'), findsOneWidget);
+    expect(find.text('Evening review'), findsOneWidget);
   });
 }
