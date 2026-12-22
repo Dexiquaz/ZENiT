@@ -32,16 +32,16 @@ class ZenitAppBar extends StatelessWidget implements PreferredSizeWidget {
                   Text(
                     'ZENiT',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2.0,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
                     ),
                   ),
                   if (titleSubtitle.isNotEmpty)
                     Text(
-                      '// $titleSubtitle',
+                      titleSubtitle,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        letterSpacing: 1.0,
+                        letterSpacing: 0,
                       ),
                     ),
                 ],

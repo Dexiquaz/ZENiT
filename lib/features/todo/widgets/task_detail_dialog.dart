@@ -57,20 +57,20 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.task == null ? 'NEW TASK' : 'EDIT TASK',
+                  widget.task == null ? 'New task' : 'Edit task',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _titleController,
                   decoration: const InputDecoration(
-                    labelText: 'TITLE',
+                    labelText: 'Title',
                     border: OutlineInputBorder(),
                   ),
                   autofocus: true,
                 ),
                 const SizedBox(height: 16),
-                Text('CATEGORY', style: Theme.of(context).textTheme.labelLarge),
+                Text('Category', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 8),
                 projects.when(
                   data: (projectList) {
@@ -83,11 +83,11 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                           vertical: 14,
                         ),
                       ),
-                      hint: const Text('NO CATEGORY'),
+                      hint: const Text('No category'),
                       items: [
                         const DropdownMenuItem<int?>(
                           value: null,
-                          child: Text('NO CATEGORY'),
+                          child: Text('No category'),
                         ),
                         ...projectList.map(
                           (project) => DropdownMenuItem<int?>(
@@ -112,7 +112,7 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('PRIORITY', style: Theme.of(context).textTheme.labelLarge),
+                Text('Priority', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
@@ -121,8 +121,8 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                     style: ButtonStyle(
                       textStyle: WidgetStatePropertyAll(
                         Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
                         ),
                       ),
                       padding: const WidgetStatePropertyAll(
@@ -132,15 +132,15 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                     segments: const [
                       ButtonSegment(
                         value: TaskPriority.low,
-                        label: Text('LOW'),
+                        label: Text('Low'),
                       ),
                       ButtonSegment(
                         value: TaskPriority.medium,
-                        label: Text('MED'),
+                        label: Text('Med'),
                       ),
                       ButtonSegment(
                         value: TaskPriority.high,
-                        label: Text('HIGH'),
+                        label: Text('High'),
                       ),
                     ],
                     selected: {_priority},
@@ -149,7 +149,7 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Text('DEADLINE', style: Theme.of(context).textTheme.labelLarge),
+                Text('Deadline', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -177,7 +177,7 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                         icon: const Icon(Icons.calendar_today, size: 18),
                         label: Text(
                           _dueDate == null
-                              ? 'SELECT DATE'
+                              ? 'Select date'
                               : '${_dueDate!.year}.${_dueDate!.month.toString().padLeft(2, '0')}.${_dueDate!.day.toString().padLeft(2, '0')}',
                           overflow: TextOverflow.visible,
                           softWrap: false,
@@ -223,7 +223,7 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                     value: _remindAtDeadline,
                     title: Row(
                       children: [
-                        const Text('REMIND AT DEADLINE'),
+                        const Text('Remind at deadline'),
                         if (!canUseReminders) ...[
                           const SizedBox(width: 8),
                           Icon(Icons.workspace_premium, size: 16, color: Theme.of(context).colorScheme.primary),
@@ -246,7 +246,7 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                       _remindAtDeadline = false;
                     }),
                     icon: const Icon(Icons.close, size: 16),
-                    label: const Text('CLEAR DEADLINE'),
+                    label: const Text('Clear deadline'),
                   ),
                 const SizedBox(height: 24),
                 Row(
@@ -254,14 +254,14 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('CANCEL'),
+                        child: const Text('Cancel'),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
                         onPressed: _saveTask,
-                        child: Text(widget.task == null ? 'CREATE' : 'SAVE'),
+                        child: Text(widget.task == null ? 'Create' : 'Save'),
                       ),
                     ),
                   ],

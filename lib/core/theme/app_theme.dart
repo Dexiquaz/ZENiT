@@ -59,18 +59,18 @@ class AppTheme {
           .copyWith(
             headlineLarge: _outfit(
               fontSize: 32,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
-              letterSpacing: -0.5,
+              letterSpacing: 0,
             ),
             headlineMedium: _outfit(
               fontSize: 24,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
             titleLarge: _outfit(
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
             bodyLarge: _inter(
@@ -83,11 +83,17 @@ class AppTheme {
               color: AppColors.textSecondary,
               height: 1.4,
             ),
-            labelLarge: _inter(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+            bodySmall: _inter(
+              fontSize: 13,
               color: AppColors.textSecondary,
-              letterSpacing: 0.5,
+              height: 1.4,
+            ),
+            labelSmall: _inter(fontSize: 12, color: AppColors.textDim),
+            labelLarge: _inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+              letterSpacing: 0,
             ),
           ),
 
@@ -98,7 +104,7 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: _outfit(
           fontSize: 18,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
@@ -138,14 +144,29 @@ class AppTheme {
         ),
       ),
 
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: AppColors.background,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           textStyle: _inter(fontSize: 14, fontWeight: FontWeight.w600),
         ),
@@ -154,7 +175,7 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
         foregroundColor: AppColors.background,
-        elevation: 4,
+        elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
 
@@ -164,8 +185,8 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return _inter(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
               color: primary,
             );
           }
@@ -186,12 +207,12 @@ class AppTheme {
           color: AppColors.textSecondary,
         ),
         selectedLabelTextStyle: _inter(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
           color: primary,
         ),
         unselectedLabelTextStyle: _inter(
-          fontSize: 11,
+          fontSize: 12,
           color: AppColors.textSecondary,
         ),
       ),
@@ -206,9 +227,9 @@ class AppTheme {
         dayPeriodTextColor: AppColors.textPrimary,
         helpTextStyle: _inter(
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: AppColors.textSecondary,
-          letterSpacing: 0.8,
+          letterSpacing: 0,
         ),
         hourMinuteTextStyle: _outfit(
           fontSize: 40,
@@ -223,9 +244,9 @@ class AppTheme {
         ),
         dayPeriodTextStyle: _inter(
           fontSize: 14,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: AppColors.textPrimary,
-          letterSpacing: 0.6,
+          letterSpacing: 0,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
@@ -241,7 +262,7 @@ class AppTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: Colors.white,
       colorScheme: ColorScheme.light(
-        primary: primary,
+        primary: AppColors.primaryLight,
         secondary: AppColors.secondary,
         surface: Colors.grey.shade50,
         error: AppColors.error,
@@ -256,18 +277,18 @@ class AppTheme {
           .copyWith(
             headlineLarge: _outfit(
               fontSize: 32,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               color: Colors.grey.shade900,
-              letterSpacing: -0.5,
+              letterSpacing: 0,
             ),
             headlineMedium: _outfit(
               fontSize: 24,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: Colors.grey.shade900,
             ),
             titleLarge: _outfit(
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: Colors.grey.shade900,
             ),
             bodyLarge: _inter(
@@ -280,11 +301,17 @@ class AppTheme {
               color: Colors.grey.shade600,
               height: 1.4,
             ),
-            labelLarge: _inter(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+            bodySmall: _inter(
+              fontSize: 13,
               color: Colors.grey.shade600,
-              letterSpacing: 0.5,
+              height: 1.4,
+            ),
+            labelSmall: _inter(fontSize: 12, color: Colors.grey.shade600),
+            labelLarge: _inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Colors.grey.shade600,
+              letterSpacing: 0,
             ),
           ),
 
@@ -294,7 +321,7 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: _outfit(
           fontSize: 18,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
           color: Colors.grey.shade900,
         ),
         iconTheme: IconThemeData(color: Colors.grey.shade700),
@@ -325,7 +352,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: primary, width: 1.5),
+          borderSide: BorderSide(color: AppColors.primaryLight, width: 1.5),
         ),
         hintStyle: _inter(color: Colors.grey.shade500, fontSize: 14),
         contentPadding: const EdgeInsets.symmetric(
@@ -334,58 +361,73 @@ class AppTheme {
         ),
       ),
 
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primary,
+          backgroundColor: AppColors.primaryLight,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           textStyle: _inter(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: primary,
+        backgroundColor: AppColors.primaryLight,
         foregroundColor: Colors.white,
-        elevation: 4,
+        elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
 
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: primary.withValues(alpha: 0.1),
+        indicatorColor: AppColors.primaryLight.withValues(alpha: 0.1),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return _inter(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: primary,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.primaryLight,
             );
           }
           return _inter(fontSize: 12, color: Colors.grey.shade600);
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: primary);
+            return const IconThemeData(color: AppColors.primaryLight);
           }
-          return IconThemeData(color: Colors.grey.shade400);
+          return IconThemeData(color: Colors.grey.shade600);
         }),
       ),
 
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: Colors.white,
-        selectedIconTheme: const IconThemeData(color: primary),
-        unselectedIconTheme: IconThemeData(color: Colors.grey.shade400),
+        selectedIconTheme: const IconThemeData(color: AppColors.primaryLight),
+        unselectedIconTheme: IconThemeData(color: Colors.grey.shade600),
         selectedLabelTextStyle: _inter(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: primary,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: AppColors.primaryLight,
         ),
         unselectedLabelTextStyle: _inter(
-          fontSize: 11,
+          fontSize: 12,
           color: Colors.grey.shade600,
         ),
       ),
@@ -393,16 +435,16 @@ class AppTheme {
       timePickerTheme: TimePickerThemeData(
         backgroundColor: Colors.white,
         dialBackgroundColor: Colors.grey.shade100,
-        dialHandColor: primary.withValues(alpha: 0.7),
+        dialHandColor: AppColors.primaryLight.withValues(alpha: 0.7),
         hourMinuteColor: Colors.grey.shade100,
         hourMinuteTextColor: Colors.grey.shade900,
         dayPeriodColor: Colors.grey.shade100,
         dayPeriodTextColor: Colors.grey.shade900,
         helpTextStyle: _inter(
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: Colors.grey.shade600,
-          letterSpacing: 0.8,
+          letterSpacing: 0,
         ),
         hourMinuteTextStyle: _outfit(
           fontSize: 40,
@@ -417,9 +459,9 @@ class AppTheme {
         ),
         dayPeriodTextStyle: _inter(
           fontSize: 14,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: Colors.grey.shade900,
-          letterSpacing: 0.6,
+          letterSpacing: 0,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),

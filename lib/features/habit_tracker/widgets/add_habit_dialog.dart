@@ -52,14 +52,14 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'NEW HABIT',
+                  'New habit',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _titleController,
                   decoration: const InputDecoration(
-                    labelText: 'TITLE',
+                    labelText: 'Title',
                     border: OutlineInputBorder(),
                   ),
                   autofocus: true,
@@ -68,7 +68,7 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                 TextField(
                   controller: _descController,
                   decoration: const InputDecoration(
-                    labelText: 'DESCRIPTION',
+                    labelText: 'Description',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -76,13 +76,13 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                 TextField(
                   controller: _categoryController,
                   decoration: const InputDecoration(
-                    labelText: 'CATEGORY',
+                    labelText: 'Category',
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'RECURRENCE',
+                  'Recurrence',
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 8),
@@ -93,8 +93,8 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                     style: ButtonStyle(
                       textStyle: WidgetStatePropertyAll(
                         Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
                         ),
                       ),
                       padding: const WidgetStatePropertyAll(
@@ -105,7 +105,7 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                       return ButtonSegment<HabitRecurrence>(
                         value: r,
                         label: Text(
-                          r.name.toUpperCase(),
+                          r.label,
                           softWrap: false,
                           overflow: TextOverflow.fade,
                         ),
@@ -122,7 +122,7 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                   contentPadding: EdgeInsets.zero,
                   title: Row(
                     children: [
-                      const Text('ENABLE REMINDER'),
+                      const Text('Enable reminder'),
                       if (!canUseReminders) ...[
                         const SizedBox(width: 8),
                         Icon(Icons.workspace_premium, size: 16, color: Theme.of(context).colorScheme.primary),
@@ -148,14 +148,14 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                       }
                     },
                     icon: const Icon(Icons.access_time_outlined, size: 18),
-                    label: Text('TIME ${_formatTime(_reminderTime)}'),
+                    label: Text('Time ${_formatTime(_reminderTime)}'),
                   ),
                   if (_recurrence == HabitRecurrence.weekly) ...[
                     const SizedBox(height: 12),
                     DropdownButtonFormField<int>(
                       initialValue: _weeklyReminderWeekday,
                       decoration: const InputDecoration(
-                        labelText: 'WEEKDAY',
+                        labelText: 'Weekday',
                         border: OutlineInputBorder(),
                       ),
                       items: List.generate(7, (i) => i + 1).map((weekday) {
@@ -176,13 +176,13 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                     DropdownButtonFormField<int>(
                       initialValue: _monthlyReminderDay,
                       decoration: const InputDecoration(
-                        labelText: 'DAY OF MONTH',
+                        labelText: 'Day of month',
                         border: OutlineInputBorder(),
                       ),
                       items: List.generate(31, (i) => i + 1).map((day) {
                         return DropdownMenuItem<int>(
                           value: day,
-                          child: Text('DAY $day'),
+                          child: Text('Day $day'),
                         );
                       }).toList(),
                       onChanged: (value) {
@@ -199,14 +199,14 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('CANCEL'),
+                        child: const Text('Cancel'),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
                         onPressed: _createHabit,
-                        child: const Text('CREATE'),
+                        child: const Text('Create'),
                       ),
                     ),
                   ],
@@ -262,13 +262,13 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
 
   String _weekdayLabel(int weekday) {
     const labels = [
-      'MONDAY',
-      'TUESDAY',
-      'WEDNESDAY',
-      'THURSDAY',
-      'FRIDAY',
-      'SATURDAY',
-      'SUNDAY',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ];
     return labels[weekday - 1];
   }

@@ -29,10 +29,10 @@ class ZenitFocusWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        val title = widgetData.getString(TITLE_KEY, "ZENiT FOCUS") ?: "ZENiT FOCUS"
+        val title = widgetData.getString(TITLE_KEY, "ZENiT Focus") ?: "ZENiT Focus"
         val time = widgetData.getString(TIME_KEY, "25:00") ?: "25:00"
         val task = widgetData.getString(TASK_KEY, "Tap to start focus sprint") ?: "Tap to start focus sprint"
-        val status = widgetData.getString(STATUS_KEY, "READY") ?: "READY"
+        val status = widgetData.getString(STATUS_KEY, "Ready") ?: "Ready"
         val body = widgetData.getString(BODY_KEY, "") ?: ""
         val route = widgetData.getString(ROUTE_KEY, "/focus") ?: "/focus"
 
@@ -43,10 +43,19 @@ class ZenitFocusWidgetProvider : HomeWidgetProvider() {
             val compact = buildViews(context, title, time, task, status, body, pendingIntent, false)
             val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val expanded = buildViews(context, title, time, task, status, body, pendingIntent, true)
+                val tallCompact = buildViews(context, title, time, task, status, body, pendingIntent, false).apply {
+                    setInt(R.id.zenit_focus_widget_task, "setMaxLines", 3)
+                }
+                val tallExpanded = buildViews(context, title, time, task, status, body, pendingIntent, true).apply {
+                    setInt(R.id.zenit_focus_widget_task, "setMaxLines", 5)
+                }
+
                 RemoteViews(
                     mapOf(
                         SizeF(180f, 110f) to compact,
-                        SizeF(250f, 170f) to expanded,
+                        SizeF(180f, 168f) to tallCompact,
+                        SizeF(250f, 184f) to expanded,
+                        SizeF(250f, 288f) to tallExpanded,
                     ),
                 )
             } else {
@@ -77,13 +86,13 @@ class ZenitFocusWidgetProvider : HomeWidgetProvider() {
                 views.setViewVisibility(R.id.zenit_focus_widget_content_container, View.GONE)
                 views.setViewVisibility(R.id.zenit_focus_widget_locked_container, View.VISIBLE)
                 views.setTextViewText(R.id.zenit_focus_widget_body, body)
-                views.setTextViewText(R.id.zenit_focus_widget_action, "UNLOCK FOCUS  →")
+                views.setTextViewText(R.id.zenit_focus_widget_action, "View Pro")
             } else {
                 views.setViewVisibility(R.id.zenit_focus_widget_locked_container, View.GONE)
                 views.setViewVisibility(R.id.zenit_focus_widget_content_container, View.VISIBLE)
                 views.setTextViewText(R.id.zenit_focus_widget_time, time)
                 views.setTextViewText(R.id.zenit_focus_widget_task, task)
-                views.setTextViewText(R.id.zenit_focus_widget_action, "OPEN FOCUS  →")
+                views.setTextViewText(R.id.zenit_focus_widget_action, "Open focus")
             }
 
             views.setOnClickPendingIntent(R.id.zenit_focus_widget_root, pendingIntent)
