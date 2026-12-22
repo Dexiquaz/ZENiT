@@ -117,16 +117,16 @@ class WidgetBridgeService {
   }
 
   static Future<void> _writeLockedPayload() async {
-    await HomeWidget.saveWidgetData<String>(_focusTitleKey, 'ZENiT FOCUS');
-    await HomeWidget.saveWidgetData<String>(_focusStatusKey, 'LOCKED');
+    await HomeWidget.saveWidgetData<String>(_focusTitleKey, 'ZENiT Focus');
+    await HomeWidget.saveWidgetData<String>(_focusStatusKey, 'Locked');
     await HomeWidget.saveWidgetData<String>(
       _focusBodyKey,
       'See your focus timer at a glance.',
     );
     await HomeWidget.saveWidgetData<String>(_focusRouteKey, _upgradeRoute);
 
-    await HomeWidget.saveWidgetData<String>(_tasksTitleKey, 'TODAY');
-    await HomeWidget.saveWidgetData<String>(_tasksCountKey, 'LOCKED');
+    await HomeWidget.saveWidgetData<String>(_tasksTitleKey, 'Today');
+    await HomeWidget.saveWidgetData<String>(_tasksCountKey, 'Locked');
     await HomeWidget.saveWidgetData<String>(
       _tasksBodyKey,
       'See your pending tasks at a glance.',
@@ -142,16 +142,16 @@ class WidgetBridgeService {
     final isRunning = focusState.isRunning;
     final isBreak = focusState.phase == FocusSessionPhase.breakTime;
     final status = isRunning
-        ? (isBreak ? 'BREAK' : 'RUNNING')
-        : (focusState.isIdle ? 'READY' : 'PAUSED');
+        ? (isBreak ? 'Break' : 'Running')
+        : (focusState.isIdle ? 'Ready' : 'Paused');
 
     final taskLabel =
         focusState.linkedTaskTitle != null &&
             focusState.linkedTaskTitle!.isNotEmpty
         ? focusState.linkedTaskTitle!
-        : (isRunning ? 'Focus session active' : 'Tap to start focus sprint');
+        : (isRunning ? 'Focus session active' : 'Quick focus');
 
-    await HomeWidget.saveWidgetData<String>(_focusTitleKey, 'ZENiT FOCUS');
+    await HomeWidget.saveWidgetData<String>(_focusTitleKey, 'ZENiT Focus');
     await HomeWidget.saveWidgetData<String>(
       _focusTimeKey,
       focusState.timeLabel,
@@ -165,10 +165,10 @@ class WidgetBridgeService {
     final pendingTasks = tasks.where((task) => !task.completed).toList();
     final topTasks = pendingTasks.take(3).toList();
 
-    await HomeWidget.saveWidgetData<String>(_tasksTitleKey, 'TODAY');
+    await HomeWidget.saveWidgetData<String>(_tasksTitleKey, 'Today');
     await HomeWidget.saveWidgetData<String>(
       _tasksCountKey,
-      '${pendingTasks.length} LEFT',
+      '${pendingTasks.length} left',
     );
     await HomeWidget.saveWidgetData<String>(
       _tasksItem1Key,

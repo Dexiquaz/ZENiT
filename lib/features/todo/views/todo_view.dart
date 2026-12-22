@@ -31,7 +31,7 @@ class TodoView extends ConsumerWidget {
             ? () => _showTaskEditor(context, ref)
             : () => context.push('/upgrade'),
         icon: canCreateTask ? Icons.add : Icons.workspace_premium_outlined,
-        label: 'ADD TASK',
+        label: 'Add task',
       ),
       body: Column(
         children: [
@@ -55,7 +55,7 @@ class TodoView extends ConsumerWidget {
                   ),
                   children: [
                     FilterChip(
-                      label: const Text('ALL'),
+                      label: const Text('All'),
                       selected: selectedProject == null,
                       onSelected: (selected) => ref
                           .read(selectedProjectProvider.notifier)
@@ -77,7 +77,7 @@ class TodoView extends ConsumerWidget {
                       ),
                     ),
                     ActionChip(
-                      label: const Text('+ CATEGORY'),
+                      label: const Text('+ Category'),
                       onPressed: () => _showAddProjectDialog(context, ref),
                     ),
                   ],
@@ -110,8 +110,8 @@ class TodoView extends ConsumerWidget {
                         ? 'No tasks yet'
                         : 'No tasks in this category',
                     subtitle: selectedProject == null
-                        ? 'Use ADD TASK below to create your first task.'
-                        : 'Use ADD TASK below or switch back to ALL.',
+                        ? 'Add a task to start your list.'
+                        : 'Add a task or switch back to All.',
                   );
                 }
 
@@ -183,9 +183,9 @@ class TodoView extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'TOP 3 TODAY',
+                                'Top 3 today',
                                 style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(letterSpacing: 1.2),
+                                    ?.copyWith(letterSpacing: 0),
                               ),
                               const SizedBox(height: 10),
                               if (pinned.isEmpty)
@@ -230,7 +230,7 @@ class TodoView extends ConsumerWidget {
                     if (completed.isNotEmpty) ...[
                       const Padding(
                         padding: EdgeInsets.only(top: 24, bottom: 8, left: 8),
-                        child: Text('COMPLETED'),
+                        child: Text('Completed'),
                       ),
                       ...completed.map(
                         (t) => _TaskTile(
@@ -298,16 +298,16 @@ class TodoView extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('NEW PROJECT'),
+        title: const Text('New project'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(hintText: 'PROJECT NAME'),
+          decoration: const InputDecoration(hintText: 'Project name'),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('CANCEL'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () {
@@ -318,7 +318,7 @@ class TodoView extends ConsumerWidget {
                 Navigator.pop(ctx);
               }
             },
-            child: const Text('CREATE'),
+            child: const Text('Create'),
           ),
         ],
       ),
@@ -333,14 +333,14 @@ class TodoView extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('DELETE PROJECT?'),
+        title: const Text('Delete project?'),
         content: Text(
-          'ARE YOU SURE YOU WANT TO DELETE "${project.name}"? THIS WILL ALSO DELETE ALL TASKS WITHIN IT.',
+          'Delete “${project.name}” and all its tasks?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('CANCEL'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -351,7 +351,7 @@ class TodoView extends ConsumerWidget {
               ref.read(projectListProvider.notifier).deleteProject(project.id!);
               Navigator.pop(ctx);
             },
-            child: const Text('DELETE'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -421,11 +421,13 @@ class _TaskTile extends ConsumerWidget {
                             : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    _PriorityChip(priority: task.priority),
                     if (focusStats != null) ...[
                       const SizedBox(height: 4),
                       focusStats.when(
                         data: (stats) => Text(
-                          'Today: ${stats.todayMinutes} min • This week: ${stats.weekCycles} cycles',
+                          '${stats.todayMinutes}m today\n${stats.weekCycles} ${stats.weekCycles == 1 ? "cycle" : "cycles"} this week',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: Theme.of(
@@ -457,8 +459,8 @@ class _TaskTile extends ConsumerWidget {
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: dueDateColor,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0,
                                 ),
                           ),
                         ],
@@ -496,13 +498,12 @@ class _TaskTile extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _PriorityChip(priority: task.priority),
-                  const SizedBox(width: 4),
+
                   if (!task.completed)
                     SizedBox.square(
                       dimension: 40,
                       child: IconButton(
-                        tooltip: 'START FOCUS',
+                        tooltip: 'Start focus',
                         icon: Icon(
                           Icons.play_circle_outline,
                           size: 22,
@@ -529,7 +530,7 @@ class _TaskTile extends ConsumerWidget {
                       SizedBox.square(
                         dimension: 40,
                         child: IconButton(
-                          tooltip: task.pinned ? 'UNPIN' : 'PIN TO TOP 3',
+                          tooltip: task.pinned ? 'Unpin' : 'Pin to top 3',
                           icon: Icon(
                             task.pinned
                                 ? Icons.push_pin
@@ -559,7 +560,7 @@ class _TaskTile extends ConsumerWidget {
                       SizedBox.square(
                         dimension: 40,
                         child: IconButton(
-                          tooltip: 'DELETE TASK',
+                          tooltip: 'Delete task',
                           icon: const Icon(Icons.delete_outline, size: 18),
                           onPressed: () => ref
                               .read(taskListProvider.notifier)
@@ -587,17 +588,17 @@ class _PriorityChip extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final (label, color, textColor) = switch (priority) {
       TaskPriority.low => (
-        'LOW',
+        'Low',
         colorScheme.secondaryContainer,
         colorScheme.onSecondaryContainer,
       ),
       TaskPriority.medium => (
-        'MED',
+        'Med',
         colorScheme.tertiaryContainer,
         colorScheme.onTertiaryContainer,
       ),
       TaskPriority.high => (
-        'HIGH',
+        'High',
         colorScheme.errorContainer,
         colorScheme.onErrorContainer,
       ),
@@ -612,10 +613,10 @@ class _PriorityChip extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          fontSize: 10,
-          fontWeight: FontWeight.w900,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
           color: textColor,
-          letterSpacing: 0.8,
+          letterSpacing: 0,
         ),
       ),
     );

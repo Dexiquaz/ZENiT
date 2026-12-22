@@ -1,6 +1,12 @@
 import 'dart:convert';
 
-enum HabitRecurrence { daily, weekly, monthly }
+enum HabitRecurrence {
+  daily,
+  weekly,
+  monthly;
+
+  String get label => name[0].toUpperCase() + name.substring(1);
+}
 
 class Habit {
   final int? id;

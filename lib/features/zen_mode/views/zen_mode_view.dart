@@ -40,11 +40,11 @@ class ZenModeView extends ConsumerWidget {
           children: [
             const SizedBox(height: 32),
             Text(
-              'FOCUS',
+              'Focus',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 2.0,
-                fontWeight: FontWeight.bold,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 16),
@@ -66,15 +66,20 @@ class ZenModeView extends ConsumerWidget {
                           state.phaseLabel,
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.0,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0,
                               ),
                         ),
                         const Spacer(),
                         Text(
                           state.timeLabel,
                           style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w900),
+                              ?.copyWith(
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
                       ],
                     ),
@@ -94,7 +99,7 @@ class ZenModeView extends ConsumerWidget {
                       state.isRunning
                           ? '${state.phaseLabel} session is active'
                           : state.isIdle
-                          ? 'Ready for a fresh focus sprint'
+                          ? 'Ready to start'
                           : '${state.phaseLabel} session paused',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -116,7 +121,7 @@ class ZenModeView extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
+                                  ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -135,11 +140,11 @@ class ZenModeView extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'LINKED TASK',
+              'Linked task',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 2.0,
-                fontWeight: FontWeight.bold,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 16),
@@ -161,7 +166,7 @@ class ZenModeView extends ConsumerWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -210,7 +215,7 @@ class ZenModeView extends ConsumerWidget {
                                   }
                                 },
                                 icon: const Icon(Icons.check_circle_outline),
-                                label: const Text('COMPLETE TASK'),
+                                label: const Text('Complete task'),
                               ),
                             OutlinedButton.icon(
                               onPressed: state.isRunning || pendingTasks.isEmpty
@@ -222,7 +227,7 @@ class ZenModeView extends ConsumerWidget {
                                       notifier,
                                     ),
                               icon: const Icon(Icons.playlist_add_check),
-                              label: const Text('SELECT TASK'),
+                              label: const Text('Select task'),
                             ),
                             if (state.hasLinkedTask)
                               OutlinedButton.icon(
@@ -230,7 +235,7 @@ class ZenModeView extends ConsumerWidget {
                                     ? null
                                     : () => notifier.clearLinkedTask(),
                                 icon: const Icon(Icons.close),
-                                label: const Text('CLEAR'),
+                                label: const Text('Clear'),
                               ),
                           ],
                         ),
@@ -267,31 +272,31 @@ class ZenModeView extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: () => notifier.pause(),
                     icon: const Icon(Icons.pause),
-                    label: const Text('PAUSE'),
+                    label: const Text('Pause'),
                   )
                 else if (!state.isIdle)
                   FilledButton.icon(
                     onPressed: () => notifier.resume(),
                     icon: const Icon(Icons.play_circle),
-                    label: const Text('RESUME'),
+                    label: const Text('Resume'),
                   )
                 else ...[
                   if (state.linkedTaskId == null)
                     FilledButton.icon(
                       onPressed: () => _startQuickFocus(context, notifier),
                       icon: const Icon(Icons.flash_on),
-                      label: const Text('QUICK FOCUS'),
+                      label: const Text('Quick focus'),
                     )
                   else ...[
                     FilledButton.icon(
                       onPressed: () => _startLinkedFocus(context, notifier),
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('START WITH TASK'),
+                      label: const Text('Start with task'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _startQuickFocus(context, notifier),
                       icon: const Icon(Icons.flash_on),
-                      label: const Text('QUICK FOCUS'),
+                      label: const Text('Quick focus'),
                     ),
                   ],
                 ],
@@ -299,13 +304,13 @@ class ZenModeView extends ConsumerWidget {
                   OutlinedButton.icon(
                     onPressed: notifier.reset,
                     icon: const Icon(Icons.restart_alt),
-                    label: const Text('RESET'),
+                    label: const Text('Reset'),
                   ),
                 if (state.isRunning || state.hasStarted)
                   OutlinedButton.icon(
                     onPressed: notifier.skipPhase,
                     icon: const Icon(Icons.skip_next),
-                    label: const Text('SKIP'),
+                    label: const Text('Skip'),
                   ),
                 if (state.activeSessionId != null)
                   OutlinedButton.icon(
@@ -316,7 +321,7 @@ class ZenModeView extends ConsumerWidget {
                       canUseAmbientView ? Icons.flip : Icons.workspace_premium,
                     ),
                     label: Text(
-                      canUseAmbientView ? 'AMBIENT VIEW' : 'AMBIENT VIEW (PRO)',
+                      canUseAmbientView ? 'Ambient view' : 'Ambient view (Pro)',
                     ),
                   ),
               ],
@@ -329,28 +334,28 @@ class ZenModeView extends ConsumerWidget {
                   onChanged: (value) => ref
                       .read(settingsProvider.notifier)
                       .setSilentFocusNotifications(value),
-                  title: const Text('SILENT FOCUS'),
+                  title: const Text('Silent focus'),
                   subtitle: const Text(
                     'Suppress ZENiT reminders while a focus session is active.',
                   ),
                 ),
                 loading: () => const ListTile(
-                  title: Text('SILENT FOCUS'),
+                  title: Text('Silent focus'),
                   subtitle: Text('Loading preference...'),
                 ),
                 error: (_, __) => const ListTile(
-                  title: Text('SILENT FOCUS'),
+                  title: Text('Silent focus'),
                   subtitle: Text('Preference unavailable right now.'),
                 ),
               ),
             ),
             const SizedBox(height: 24),
             Text(
-              'RECENT SESSIONS',
+              'Recent sessions',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 2.0,
-                fontWeight: FontWeight.bold,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 16),
@@ -385,7 +390,7 @@ class ZenModeView extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                    ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                               subtitle: Text(
                                 '${_formatSessionDate(session.startedAt)} • ${_sessionMinutesLabel(session)} • ${session.completedFocusSessions} cycles • ${_statusLabel(session.status)}',
@@ -412,11 +417,11 @@ class ZenModeView extends ConsumerWidget {
             ),
             const SizedBox(height: 32),
             Text(
-              'SESSION TIMING',
+              'Session timing',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 2.0,
-                fontWeight: FontWeight.bold,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 16),
@@ -427,7 +432,7 @@ class ZenModeView extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Focus Duration',
+                      'Focus duration',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 12),
@@ -454,14 +459,14 @@ class ZenModeView extends ConsumerWidget {
                             '$focusMinutes min',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                                ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'Break Duration',
+                      'Break duration',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 12),
@@ -488,7 +493,7 @@ class ZenModeView extends ConsumerWidget {
                             '$breakMinutes min',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                                ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],

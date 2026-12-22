@@ -15,19 +15,6 @@ import '../widgets/daily_review_dialog.dart';
 class DashboardView extends ConsumerWidget {
   const DashboardView({super.key});
 
-  String _getGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) {
-      return 'Good morning.';
-    } else if (hour >= 12 && hour < 17) {
-      return 'Good afternoon.';
-    } else if (hour >= 17 && hour < 21) {
-      return 'Good evening.';
-    } else {
-      return 'Time to wind down.';
-    }
-  }
-
   int _getWeekCompletions(Habit habit, DateTime now) {
     final startOfWeek = DateTime(
       now.year,
@@ -44,7 +31,7 @@ class DashboardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final dateFormatted = DateFormat('EEE • MMM d').format(now).toUpperCase();
+    final dateFormatted = DateFormat('EEEE, MMM d').format(now);
 
     final habitState = ref.watch(habitListProvider);
     final taskState = ref.watch(allTaskListProvider);
@@ -109,24 +96,14 @@ class DashboardView extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
           children: [
-            // 1. Contextual Header
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                Text(
-                  dateFormatted,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _getGreeting(),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
+                Icon(Icons.circle, size: 8, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    dateFormatted,
+                    style: theme.textTheme.headlineMedium,
                   ),
                 ),
               ],
@@ -156,20 +133,14 @@ class DashboardView extends ConsumerWidget {
                   runSpacing: 12,
                   children: [
                     _MetricPill(
-                      icon: Icons.checklist_rtl_outlined,
                       value: '${pendingTasks.length}',
-                      label: 'TASKS',
+                      label: 'Open tasks',
                     ),
                     _MetricPill(
-                      icon: Icons.track_changes_outlined,
                       value: '$completedHabitsCount/${habits.length}',
-                      label: 'HABITS',
+                      label: 'Habits',
                     ),
-                    _MetricPill(
-                      icon: Icons.timer_outlined,
-                      value: focusLabel,
-                      label: 'FOCUS',
-                    ),
+                    _MetricPill(value: focusLabel, label: 'Focus time'),
                   ],
                 ),
               ),
@@ -180,7 +151,7 @@ class DashboardView extends ConsumerWidget {
             _buildNextFocusCard(context, ref, zenState, nextTask),
             const SizedBox(height: 24),
 
-            // 4. YOUR PRIORITIES (Today's Tasks)
+            // 4. Your priorities (Today's Tasks)
             _buildPrioritiesSection(context, ref, taskState, pendingTasks),
             const SizedBox(height: 24),
 
@@ -215,7 +186,7 @@ class DashboardView extends ConsumerWidget {
 
     return Card(
       elevation: 0,
-      color: theme.colorScheme.primaryContainer.withAlpha(90),
+      color: theme.colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
@@ -231,7 +202,7 @@ class DashboardView extends ConsumerWidget {
             Row(
               children: [
                 Icon(
-                  isRunning ? Icons.timelapse : Icons.bolt,
+                  isRunning ? Icons.timelapse : Icons.timer_outlined,
                   color: theme.colorScheme.primary,
                   size: 20,
                 ),
@@ -239,14 +210,14 @@ class DashboardView extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     isRunning
-                        ? 'FOCUS SESSION ACTIVE'
+                        ? 'Focus session active'
                         : isPaused
-                        ? 'FOCUS SESSION PAUSED'
-                        : 'NEXT FOCUS SPRINT',
+                        ? 'Focus session paused'
+                        : 'Next focus sprint',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.4,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
                     ),
                   ),
                 ),
@@ -254,7 +225,7 @@ class DashboardView extends ConsumerWidget {
                   Text(
                     zenState.timeLabel,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       color: theme.colorScheme.primary,
                     ),
                   ),
@@ -265,12 +236,12 @@ class DashboardView extends ConsumerWidget {
               isRunning || isPaused
                   ? (zenState.hasLinkedTask
                         ? (zenState.linkedTaskTitle ?? 'Focus sprint')
-                        : 'Freeform Focus sprint')
+                        : 'Focus session')
                   : (nextTask != null
                         ? nextTask.title
-                        : 'Ready for a 25-minute deep focus sprint.'),
+                        : 'Focus for ${zenState.focusDuration.inMinutes} minutes'),
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 height: 1.3,
               ),
               maxLines: 2,
@@ -279,7 +250,7 @@ class DashboardView extends ConsumerWidget {
             const SizedBox(height: 6),
             Text(
               isRunning
-                  ? 'Focus engine is running. Tap to open timer controls.'
+                  ? 'Focus is running. Tap to open timer controls.'
                   : isPaused
                   ? 'Paused. Ready to resume when you are.'
                   : nextTask != null
@@ -317,15 +288,15 @@ class DashboardView extends ConsumerWidget {
                 ),
                 label: Text(
                   isRunning
-                      ? 'CONTINUE FOCUS'
+                      ? 'Continue focus'
                       : isPaused
-                      ? 'RESUME FOCUS'
+                      ? 'Resume focus'
                       : (nextTask != null
-                            ? 'START FOCUS ON THIS TASK'
-                            : 'START 25-MIN FOCUS'),
+                            ? 'Start focus on this task'
+                            : 'Start focus'),
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0,
                   ),
                 ),
                 style: FilledButton.styleFrom(
@@ -360,11 +331,11 @@ class DashboardView extends ConsumerWidget {
           spacing: 8,
           children: [
             Text(
-              'YOUR PRIORITIES',
+              'Your priorities',
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.primary,
-                letterSpacing: 2.0,
-                fontWeight: FontWeight.bold,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
               ),
             ),
             TextButton(
@@ -374,9 +345,9 @@ class DashboardView extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               child: Text(
-                'SEE ALL (${pendingTasks.length}) →',
+                'See all (${pendingTasks.length}) →',
                 style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: theme.colorScheme.primary,
                 ),
               ),
@@ -419,7 +390,7 @@ class DashboardView extends ConsumerWidget {
                   ),
                   TextButton(
                     onPressed: () => ref.invalidate(taskListProvider),
-                    child: const Text('RETRY'),
+                    child: const Text('Retry'),
                   ),
                 ],
               ),
@@ -438,13 +409,13 @@ class DashboardView extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.check_circle_outline,
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                     size: 24,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      'All caught up! No pending priorities for today.',
+                      'No open tasks',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -455,7 +426,7 @@ class DashboardView extends ConsumerWidget {
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                     ),
-                    child: const Text('ADD TASK'),
+                    child: const Text('Add task'),
                   ),
                 ],
               ),
@@ -485,11 +456,11 @@ class DashboardView extends ConsumerWidget {
           spacing: 8,
           children: [
             Text(
-              'TODAY\'S HABITS',
+              'Today’s habits',
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.primary,
-                letterSpacing: 2.0,
-                fontWeight: FontWeight.bold,
+                letterSpacing: 0,
+                fontWeight: FontWeight.w600,
               ),
             ),
             TextButton(
@@ -499,9 +470,9 @@ class DashboardView extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               child: Text(
-                'MANAGE →',
+                'Manage →',
                 style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: theme.colorScheme.primary,
                 ),
               ),
@@ -544,7 +515,7 @@ class DashboardView extends ConsumerWidget {
                   ),
                   TextButton(
                     onPressed: () => ref.invalidate(habitListProvider),
-                    child: const Text('RETRY'),
+                    child: const Text('Retry'),
                   ),
                 ],
               ),
@@ -563,13 +534,13 @@ class DashboardView extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.track_changes_outlined,
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                     size: 24,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      'No daily habits created yet.',
+                      'No habits yet',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -580,7 +551,7 @@ class DashboardView extends ConsumerWidget {
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                     ),
-                    child: const Text('ADD HABIT'),
+                    child: const Text('Add habit'),
                   ),
                 ],
               ),
@@ -640,11 +611,11 @@ class DashboardView extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'EVENING REVIEW',
+                      'Evening review',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.secondary,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -672,15 +643,10 @@ class DashboardView extends ConsumerWidget {
 }
 
 class _MetricPill extends StatelessWidget {
-  final IconData icon;
   final String value;
   final String label;
 
-  const _MetricPill({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
+  const _MetricPill({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -688,8 +654,6 @@ class _MetricPill extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: theme.colorScheme.primary),
-        const SizedBox(width: 8),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -697,16 +661,16 @@ class _MetricPill extends StatelessWidget {
             Text(
               value,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurface,
               ),
             ),
             Text(
               label,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -754,7 +718,7 @@ class _PriorityTaskTile extends ConsumerWidget {
                 ? theme.colorScheme.onSurfaceVariant
                 : theme.colorScheme.onSurface,
           ),
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         trailing: Row(
@@ -837,7 +801,7 @@ class _HabitInlineTile extends ConsumerWidget {
             isDoneToday ? Icons.check_circle : Icons.radio_button_unchecked,
             color: isDoneToday
                 ? theme.colorScheme.primary
-                : theme.colorScheme.outline,
+                : theme.colorScheme.onSurfaceVariant,
             size: 22,
           ),
           onPressed: () {
@@ -855,7 +819,7 @@ class _HabitInlineTile extends ConsumerWidget {
                 ? theme.colorScheme.onSurfaceVariant
                 : theme.colorScheme.onSurface,
           ),
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
@@ -863,9 +827,9 @@ class _HabitInlineTile extends ConsumerWidget {
           style: theme.textTheme.labelSmall?.copyWith(
             color: isDoneToday
                 ? theme.colorScheme.primary.withAlpha(200)
-                : theme.colorScheme.outline,
+                : theme.colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w600,
-            fontSize: 10,
+            fontSize: 12,
           ),
         ),
         trailing: Icon(

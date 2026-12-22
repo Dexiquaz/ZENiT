@@ -31,24 +31,24 @@ class PowerGrid extends StatelessWidget {
         final dateString = '${date.year}-${date.month}-${date.day}';
         final isCompleted = completionSet.contains(dateString);
 
-        return Container(
-          width: 14,
-          height: 14,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(3),
-            color: isCompleted
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-            border: Border.all(
+        return Expanded(
+          child: Container(
+            height: 14,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(3),
               color: isCompleted
                   ? Theme.of(context).colorScheme.primary
-                  : Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: 0.2),
-              width: 1,
+                  : Theme.of(context).colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.3),
+              border: Border.all(
+                color: date == today || isCompleted
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.2),
+                width: date == today ? 2 : 1,
+              ),
             ),
           ),
         );
