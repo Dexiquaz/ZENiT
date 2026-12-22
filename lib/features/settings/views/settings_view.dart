@@ -82,14 +82,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         data: (settings) => ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            _buildSectionHeader(context, 'PREFERENCES'),
+            _buildSectionHeader(context, 'Preferences'),
             const SizedBox(height: 16),
             Card(
               child: Column(
                 children: [
                   _buildListTile(
                     context,
-                    title: 'Currency Symbol',
+                    title: 'Currency symbol',
                     subtitle: 'Current: ${settings.currency}',
                     icon: Icons.payments_outlined,
                     onTap: () =>
@@ -99,14 +99,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader(context, 'REMINDERS'),
+            _buildSectionHeader(context, 'Reminders'),
             const SizedBox(height: 16),
             Card(
               child: Column(
                 children: [
                   SwitchListTile.adaptive(
-                    title: const Text('Daily Journal Prompt'),
-                    subtitle: const Text('Keep a nightly reflection cadence'),
+                    title: const Text('Daily journal prompt'),
+                    subtitle: const Text('Remind me to write each evening'),
                     value: settings.journalPromptEnabled,
                     onChanged: (value) {
                       ref
@@ -117,7 +117,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Notification Permission',
+                    title: 'Notification permission',
                     subtitle: _checkingPermission
                         ? 'Checking...'
                         : _permissionLabel(_permissionStatus),
@@ -136,7 +136,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Default Reminder Time',
+                    title: 'Default reminder time',
                     subtitle: _formatTimeForSettings(context, settings),
                     icon: Icons.schedule_outlined,
                     onTap: settings.journalPromptEnabled
@@ -146,7 +146,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Time Format',
+                    title: 'Time format',
                     subtitle: _timeFormatLabel(settings.reminderTimeFormat),
                     icon: Icons.access_time_filled_outlined,
                     onTap: () => _showTimeFormatPicker(
@@ -159,21 +159,21 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader(context, 'DATA'),
+            _buildSectionHeader(context, 'Data'),
             const SizedBox(height: 16),
             Card(
               child: Column(
                 children: [
                   _buildListTile(
                     context,
-                    title: 'Local-Only Storage',
+                    title: 'Local-only storage',
                     subtitle: 'Data stays on this device unless you export it.',
                     icon: Icons.shield_outlined,
                   ),
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Export Data (JSON)',
+                    title: 'Export data (JSON)',
                     subtitle: 'Save an unencrypted JSON backup. Keep it private.',
                     icon: Icons.download_outlined,
                     onTap: () => _exportDataJson(context, ref),
@@ -181,7 +181,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Import Data',
+                    title: 'Import data',
                     subtitle: 'Restore data from a JSON export file.',
                     icon: Icons.upload_outlined,
                     onTap: () => _importData(context, ref),
@@ -189,7 +189,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Delete All Data',
+                    title: 'Delete all data',
                     subtitle:
                         'Permanently erase tasks, habits, focus sessions, and journal entries.',
                     icon: Icons.delete_forever_outlined,
@@ -200,14 +200,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             // Monetization section removed. Now handled as a separate Pro page.
             const SizedBox(height: 32),
-            _buildSectionHeader(context, 'WIDGETS'),
+            _buildSectionHeader(context, 'Widgets'),
             const SizedBox(height: 16),
             Card(
               child: Column(
                 children: [
                   _buildListTile(
                     context,
-                    title: 'Home Screen Widgets',
+                    title: 'Home screen widgets',
                     subtitle: _widgetStatusSubtitle(proState),
                     icon: Icons.widgets_outlined,
                     onTap: proState.hasValue && proState.value!
@@ -217,7 +217,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Widget Setup',
+                    title: 'Widget setup',
                     subtitle:
                         'Long-press home screen → Widgets → ZENiT Focus or ZENiT Tasks',
                     icon: Icons.info_outline,
@@ -225,8 +225,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   dividerListTile,
                   _buildListTile(
                     context,
-                    title: 'Refresh Widget Content',
-                    subtitle: 'Re-publish current app state to widgets',
+                    title: 'Refresh widget content',
+                    subtitle: 'Show the latest tasks and focus time',
                     icon: Icons.sync_outlined,
                     onTap: () => _refreshWidgets(context, ref),
                   ),
@@ -235,13 +235,13 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             const SizedBox(height: 32),
             if (kDebugMode) ...[
-              _buildSectionHeader(context, 'DEVELOPER OPTIONS'),
+              _buildSectionHeader(context, 'Developer options'),
               const SizedBox(height: 16),
               Card(
                 child: Column(
                   children: [
                     SwitchListTile.adaptive(
-                      title: const Text('Developer Mode'),
+                      title: const Text('Developer mode'),
                       subtitle: const Text(
                         'Enable in-app testing tools and Pro simulator',
                       ),
@@ -256,7 +256,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         title: const Text('ZENiT Pro (Simulated)'),
                         subtitle: Text(
                           (proState.value ?? false)
-                              ? 'Pro unlocked: Unlimited habits & tasks, ambient focus, widgets'
+                              ? 'Pro includes unlimited habits and tasks, Ambient view, and widgets'
                               : 'Free plan: 5 habits & 10 tasks limit, locked ambient view',
                         ),
                         value: proState.value ?? false,
@@ -268,7 +268,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                             showSuccessSnackBar(
                               context,
                               value
-                                  ? 'ZENiT Pro unlocked for testing.'
+                                  ? 'ZENiT Pro is active for testing.'
                                   : 'Switched to Free Tier (limits active).',
                             );
                           }
@@ -277,7 +277,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       dividerListTile,
                       _buildListTile(
                         context,
-                        title: 'Reset Onboarding Flow',
+                        title: 'Reset onboarding flow',
                         subtitle: 'Re-trigger the first-run welcome flow',
                         icon: Icons.restart_alt_outlined,
                         onTap: () async {
@@ -292,7 +292,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       dividerListTile,
                       _buildListTile(
                         context,
-                        title: 'Send Test Notification',
+                        title: 'Send test notification',
                         subtitle: 'Verify notification channel sound & alert',
                         icon: Icons.notification_important_outlined,
                         onTap: () async {
@@ -317,12 +317,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               child: Column(
                 children: [
                   Text(
-                    'ZENiT // PRIVATE BY DEFAULT',
+                    'ZENiT · Private by default',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: Theme.of(
                         context,
                       ).colorScheme.onSurface.withValues(alpha: 0.3),
-                      letterSpacing: 2.0,
+                      letterSpacing: 0,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -362,8 +362,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     }
 
     return proState.value!
-        ? 'Unlocked. Focus and Tasks widgets can display live data.'
-        : 'Locked in free plan. Upgrade to ZENiT Pro to unlock widgets.';
+        ? 'Pro is active. Focus and Tasks widgets can display live data.'
+        : 'ZENiT Pro is required for home-screen widgets.';
   }
 
   Future<void> _refreshWidgets(BuildContext context, WidgetRef ref) async {
@@ -393,14 +393,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     final approved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('DELETE ALL DATA?'),
+        title: const Text('Delete all data?'),
         content: const Text(
           'This permanently erases all local data, including habits, tasks, focus sessions, and journal entries.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('CANCEL'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -408,7 +408,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('DELETE'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -435,7 +435,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       title,
       style: Theme.of(context).textTheme.labelLarge?.copyWith(
         color: Theme.of(context).colorScheme.primary,
-        letterSpacing: 1.2,
+        letterSpacing: 0,
       ),
     );
   }
@@ -474,7 +474,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'CHOOSE CURRENCY',
+              'Choose currency',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 24),
@@ -538,7 +538,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             children: [
               ListTile(
                 leading: const Icon(Icons.phone_android_outlined),
-                title: const Text('SYSTEM DEFAULT'),
+                title: const Text('System default'),
                 subtitle: const Text('Follow device 12h/24h preference'),
                 trailing: current == ReminderTimeFormat.system
                     ? const Icon(Icons.check)
@@ -552,7 +552,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
               ListTile(
                 leading: const Icon(Icons.timelapse_outlined),
-                title: const Text('12-HOUR'),
+                title: const Text('12 hour'),
                 subtitle: const Text('Example: 9:00 PM'),
                 trailing: current == ReminderTimeFormat.h12
                     ? const Icon(Icons.check)
@@ -566,7 +566,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
               ListTile(
                 leading: const Icon(Icons.looks_two_outlined),
-                title: const Text('24-HOUR'),
+                title: const Text('24 hour'),
                 subtitle: const Text('Example: 21:00'),
                 trailing: current == ReminderTimeFormat.h24
                     ? const Icon(Icons.check)
@@ -666,7 +666,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Export Successful'),
+        title: const Text('Export successful'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -717,21 +717,21 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Import Data'),
+        title: const Text('Import data'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'WARNING: This will replace all current data with the imported data.',
+              'This replaces the data currently on this device with the imported data.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.tertiary,
               ),
             ),
             const SizedBox(height: 16),
             Text(
-              'Tap IMPORT to choose a JSON backup file from your device.',
+              'Choose a JSON backup file from your device to continue.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(
                   context,
@@ -743,11 +743,11 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('CANCEL'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('IMPORT'),
+            child: const Text('Import'),
           ),
         ],
       ),

@@ -20,15 +20,15 @@ class _AppShellState extends ConsumerState<AppShell> {
   String _getModuleName(int index) {
     switch (index) {
       case 0:
-        return 'TODAY';
+        return 'Today';
       case 1:
-        return 'TASKS';
+        return 'Tasks';
       case 2:
-        return 'FOCUS';
+        return 'Focus';
       case 3:
-        return 'HABITS';
+        return 'Habits';
       case 4:
-        return 'CALENDAR & JOURNAL';
+        return 'Calendar & journal';
       default:
         return '';
     }
@@ -129,17 +129,17 @@ class _AppShellState extends ConsumerState<AppShell> {
                       Text(
                         'ZENiT',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
                         ),
                       ),
                       Text(
-                        '// ${_getModuleName(currentIndex)}',
+                        _getModuleName(currentIndex),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],

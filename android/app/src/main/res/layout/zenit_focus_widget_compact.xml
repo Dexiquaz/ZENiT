@@ -6,7 +6,7 @@
     android:background="@drawable/zenit_widget_background"
     android:orientation="vertical"
     android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -19,23 +19,22 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:letterSpacing="0.08"
             android:maxLines="1"
-            android:text="FOCUS"
-            android:textColor="#C4B5FD"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:text="Focus"
+            android:textColor="#B0B8FF"
+            android:textSize="12sp"
+            android:includeFontPadding="false" />
         <TextView
             android:id="@+id/zenit_focus_widget_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/zenit_widget_pill"
             android:paddingHorizontal="7dp"
-            android:paddingVertical="3dp"
-            android:text="READY"
-            android:textColor="#C4B5FD"
-            android:textSize="8sp"
-            android:textStyle="bold" />
+            android:paddingVertical="2dp"
+            android:text="Ready"
+            android:textColor="#B0B8FF"
+            android:textSize="12sp"
+            android:includeFontPadding="false" />
     </LinearLayout>
 
     <LinearLayout
@@ -51,20 +50,19 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
-            android:letterSpacing="-0.04"
             android:text="25:00"
-            android:textColor="#F4F1FA"
+            android:textColor="#F1F1F3"
             android:textSize="32sp"
-            android:textStyle="bold" />
+            android:includeFontPadding="false" />
         <TextView
             android:id="@+id/zenit_focus_widget_task"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Quick Focus"
+            android:text="Quick focus"
             android:textColor="#B9B3C8"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -84,27 +82,19 @@
             android:maxLines="2"
             android:text="Your next focus session, ready when you are."
             android:textColor="#C4C0CC"
-            android:textSize="11sp" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:text="UPGRADE TO PRO  →"
-            android:textColor="#A5B4FC"
-            android:textSize="9sp"
-            android:textStyle="bold" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/zenit_focus_widget_action"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="end"
-        android:background="@drawable/zenit_widget_pill"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="3dp"
-        android:text="OPEN  →"
-        android:textColor="#C4B5FD"
-        android:textSize="8sp"
-        android:textStyle="bold" />
+        android:gravity="end"
+        android:paddingHorizontal="0dp"
+        android:paddingVertical="0dp"
+        android:text="Open focus"
+        android:textColor="#B0B8FF"
+        android:textSize="12sp"
+        android:includeFontPadding="false" />
 </LinearLayout>

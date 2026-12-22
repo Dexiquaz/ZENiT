@@ -37,7 +37,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
           ? ModuleBottomAction(
               onPressed: () => _showAddEntryDialog(context, ref),
               icon: Icons.add,
-              label: 'NEW ENTRY',
+              label: 'New entry',
             )
           : null,
       body: SingleChildScrollView(
@@ -67,11 +67,11 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                           },
                         ),
                         Text(
-                          '${_focusedDay.year.toString()} ${_getMonthName(_focusedDay.month).toUpperCase()}',
+                          '${_getMonthName(_focusedDay.month)} ${_focusedDay.year}',
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 color: Theme.of(context).colorScheme.primary,
-                                letterSpacing: 1.5,
+                                letterSpacing: 0,
                               ),
                         ),
                         IconButton(
@@ -101,7 +101,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
             const SizedBox(height: 32),
             // Entries Section
             Text(
-              'ENTRIES FOR ${_getMonthName(_selectedDay.month).toUpperCase()} ${_selectedDay.day}',
+              'Entries for ${_getMonthName(_selectedDay.month)} ${_selectedDay.day}',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: Theme.of(context).colorScheme.primary,
               ),
@@ -113,7 +113,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                   return const ModuleEmptyState(
                     icon: Icons.menu_book_outlined,
                     title: 'No entries for this day',
-                    subtitle: 'Tap NEW ENTRY to log your day.',
+                    subtitle: 'Tap New entry to log your day.',
                   );
                 }
                 return Column(
@@ -137,18 +137,18 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
 
   String _getMonthName(int month) {
     const months = [
-      'jan',
-      'feb',
-      'mar',
-      'apr',
-      'may',
-      'jun',
-      'jul',
-      'aug',
-      'sep',
-      'oct',
-      'nov',
-      'dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return months[month - 1];
   }
@@ -236,7 +236,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                             ? Theme.of(context).colorScheme.primary
                             : Theme.of(context).colorScheme.onSurface,
                         fontWeight: isSelected || isToday
-                            ? FontWeight.bold
+                            ? FontWeight.w600
                             : FontWeight.w600,
                         fontSize: 15,
                       ),
@@ -288,7 +288,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'NEW ENTRY',
+                    'New entry',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 24),
@@ -332,7 +332,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                             .toList()
                           ..add(
                             FilterChip(
-                              label: const Text('CUSTOM'),
+                              label: const Text('Custom'),
                               selected: false,
                               onSelected: (_) {
                                 showDialog(
@@ -340,7 +340,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                                   builder: (dialogCtx) {
                                     final controller = TextEditingController();
                                     return AlertDialog(
-                                      title: const Text('CUSTOM EMOJI'),
+                                      title: const Text('Custom emoji'),
                                       content: TextField(
                                         controller: controller,
                                         decoration: const InputDecoration(
@@ -353,7 +353,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                                         TextButton(
                                           onPressed: () =>
                                               Navigator.pop(dialogCtx),
-                                          child: const Text('CANCEL'),
+                                          child: const Text('Cancel'),
                                         ),
                                         TextButton(
                                           onPressed: () {
@@ -365,7 +365,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                                               Navigator.pop(dialogCtx);
                                             }
                                           },
-                                          child: const Text('SET'),
+                                          child: const Text('Set'),
                                         ),
                                       ],
                                     );
@@ -380,7 +380,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                   // Show selected mood
                   if (selectedMood.isNotEmpty)
                     Text(
-                      'SELECTED: $selectedMood',
+                      'Selected: $selectedMood',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -390,7 +390,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                   TextField(
                     controller: titleController,
                     decoration: const InputDecoration(
-                      labelText: 'TITLE',
+                      labelText: 'Title',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -399,7 +399,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                     controller: contentController,
                     maxLines: 4,
                     decoration: const InputDecoration(
-                      labelText: 'CONTENT',
+                      labelText: 'Content',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -417,7 +417,7 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
                         Navigator.pop(ctx);
                       }
                     },
-                    child: const Text('SAVE ENTRY'),
+                    child: const Text('Save entry'),
                   ),
                   const SizedBox(height: 32),
                 ],
@@ -455,7 +455,7 @@ void _showEditEntryDialog(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'EDIT ENTRY',
+                  'Edit entry',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 24),
@@ -500,7 +500,7 @@ void _showEditEntryDialog(
                           .toList()
                         ..add(
                           FilterChip(
-                            label: const Text('CUSTOM'),
+                            label: const Text('Custom'),
                             selected: false,
                             onSelected: (_) {
                               showDialog(
@@ -508,7 +508,7 @@ void _showEditEntryDialog(
                                 builder: (dialogCtx) {
                                   final controller = TextEditingController();
                                   return AlertDialog(
-                                    title: const Text('CUSTOM EMOJI'),
+                                    title: const Text('Custom emoji'),
                                     content: TextField(
                                       controller: controller,
                                       decoration: const InputDecoration(
@@ -521,7 +521,7 @@ void _showEditEntryDialog(
                                       TextButton(
                                         onPressed: () =>
                                             Navigator.pop(dialogCtx),
-                                        child: const Text('CANCEL'),
+                                        child: const Text('Cancel'),
                                       ),
                                       TextButton(
                                         onPressed: () {
@@ -533,7 +533,7 @@ void _showEditEntryDialog(
                                             Navigator.pop(dialogCtx);
                                           }
                                         },
-                                        child: const Text('SET'),
+                                        child: const Text('Set'),
                                       ),
                                     ],
                                   );
@@ -548,7 +548,7 @@ void _showEditEntryDialog(
                 // Show selected mood
                 if (selectedMood.isNotEmpty)
                   Text(
-                    'SELECTED: $selectedMood',
+                    'Selected: $selectedMood',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -558,7 +558,7 @@ void _showEditEntryDialog(
                 TextField(
                   controller: titleController,
                   decoration: const InputDecoration(
-                    labelText: 'TITLE',
+                    labelText: 'Title',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -567,7 +567,7 @@ void _showEditEntryDialog(
                   controller: contentController,
                   maxLines: 4,
                   decoration: const InputDecoration(
-                    labelText: 'CONTENT',
+                    labelText: 'Content',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -586,7 +586,7 @@ void _showEditEntryDialog(
                       Navigator.pop(ctx);
                     }
                   },
-                  child: const Text('UPDATE ENTRY'),
+                  child: const Text('Update entry'),
                 ),
                 const SizedBox(height: 32),
               ],
@@ -628,9 +628,9 @@ class _EntryCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          entry.title.toUpperCase(),
+                          entry.title,
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         Text(
                           _formatTime(entry.timestamp),
@@ -666,7 +666,7 @@ class _EntryCard extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.edit),
-              title: const Text('EDIT ENTRY'),
+              title: const Text('Edit entry'),
               onTap: () {
                 Navigator.pop(ctx);
                 _showEditEntryDialog(context, ref, entry);
@@ -674,7 +674,7 @@ class _EntryCard extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.delete),
-              title: const Text('DELETE ENTRY'),
+              title: const Text('Delete entry'),
               onTap: () {
                 Navigator.pop(ctx);
                 ref.read(journalProvider.notifier).deleteEntry(entry.id ?? 0);

@@ -33,7 +33,7 @@ class HabitTrackerView extends ConsumerWidget {
                 );
               }
             : () => context.push('/upgrade'),
-        label: 'NEW HABIT',
+        label: 'New habit',
         icon: canCreateHabit ? Icons.add : Icons.workspace_premium_outlined,
       ),
       body: habitState.when(
@@ -45,7 +45,7 @@ class HabitTrackerView extends ConsumerWidget {
               _buildSummaryHeader(context, habits),
               const SizedBox(height: 32),
               Text(
-                'YOUR HABITS',
+                'Your habits',
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -55,7 +55,7 @@ class HabitTrackerView extends ConsumerWidget {
                 ModuleEmptyState(
                   icon: Icons.track_changes_outlined,
                   title: 'No habits tracked yet',
-                  subtitle: 'Use NEW HABIT below to start your first streak.',
+                  subtitle: 'Use New habit below to start your first streak.',
                 )
               else
                 ListView.separated(
@@ -109,10 +109,10 @@ class HabitTrackerView extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _StatItem(
-              label: 'COMPLETED TODAY',
+              label: 'Completed today',
               value: '$completedToday/${habits.length}',
             ),
-            _StatItem(label: 'EFFICIENCY', value: '${efficiency.toInt()}%'),
+            _StatItem(label: 'Efficiency', value: '${efficiency.toInt()}%'),
           ],
         ),
       ),
@@ -155,16 +155,16 @@ class _HabitCardState extends ConsumerState<_HabitCard> {
                       Text(
                         widget.habit.title,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        widget.habit.category.toUpperCase(),
+                        widget.habit.category,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Theme.of(context).colorScheme.primary,
-                          letterSpacing: 1.2,
-                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -196,10 +196,10 @@ class _HabitCardState extends ConsumerState<_HabitCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  widget.habit.recurrence.name.toUpperCase(),
+                  widget.habit.recurrence.label,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Row(
@@ -248,7 +248,7 @@ class _StatItem extends StatelessWidget {
           label,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-            letterSpacing: 1.2,
+            letterSpacing: 0,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -257,7 +257,7 @@ class _StatItem extends StatelessWidget {
           value,
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
             color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],

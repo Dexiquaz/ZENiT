@@ -18,16 +18,16 @@ class MoreView extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         children: [
           Text(
-            'MORE MODULES & TOOLS',
+            'Daily tools',
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary,
-              letterSpacing: 2.0,
-              fontWeight: FontWeight.bold,
+              letterSpacing: 0,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            'Supporting features and preferences for your daily system.',
+            'Review the day and manage app settings.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -37,39 +37,38 @@ class MoreView extends ConsumerWidget {
           // Core Tools Section
           _MoreHubCard(
             icon: Icons.nightlight_round_outlined,
-            title: 'DAILY REVIEW',
-            subtitle: 'End-of-day summary, wins, and tomorrow outlook',
+            title: 'Daily review',
+            subtitle: 'Progress from today and tasks still open',
             accentColor: theme.colorScheme.secondary,
             onTap: () => DailyReviewDialog.show(context),
           ),
           const SizedBox(height: 24),
 
           Text(
-            'PREFERENCES & ACCESS',
+            'Preferences & access',
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary,
-              letterSpacing: 2.0,
-              fontWeight: FontWeight.bold,
+              letterSpacing: 0,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 12),
 
           _MoreHubCard(
             icon: Icons.settings_outlined,
-            title: 'SETTINGS & BACKUP',
-            subtitle: 'Encrypted storage, notifications, and export',
+            title: 'Settings & backup',
+            subtitle: 'Privacy, reminders, and data backup',
             onTap: () => context.push('/settings'),
           ),
           const SizedBox(height: 12),
 
           _MoreHubCard(
             icon: Icons.workspace_premium_outlined,
-            title: isPro ? 'ZENiT PRO (ACTIVE)' : 'UPGRADE TO PRO',
+            title: isPro ? 'ZENiT Pro' : 'Pro plan',
             subtitle: isPro
-                ? 'All premium features unlocked and active'
-                : 'Unlock Ambient Focus, home-screen widgets, and reminders',
+                ? 'Pro features are active'
+                : 'Features, subscription, and restore options',
             accentColor: theme.colorScheme.primary,
-            trailingBadge: isPro ? 'ACTIVE' : 'PRO',
             onTap: () => context.push('/pro'),
           ),
         ],
@@ -84,7 +83,6 @@ class _MoreHubCard extends StatelessWidget {
   final String subtitle;
   final VoidCallback onTap;
   final Color? accentColor;
-  final String? trailingBadge;
 
   const _MoreHubCard({
     required this.icon,
@@ -92,7 +90,6 @@ class _MoreHubCard extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.accentColor,
-    this.trailingBadge,
   });
 
   @override
@@ -136,34 +133,11 @@ class _MoreHubCard extends StatelessWidget {
                           child: Text(
                             title,
                             style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0,
                             ),
                           ),
                         ),
-                        if (trailingBadge != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: color.withAlpha(30),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: color.withAlpha(80),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Text(
-                              trailingBadge!,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: color,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 9,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                     const SizedBox(height: 4),

@@ -24,7 +24,7 @@ class ModuleLoadingState extends StatelessWidget {
               title,
               style: Theme.of(
                 context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
               textAlign: TextAlign.center,
             ),
             if (subtitle != null) ...[
@@ -80,7 +80,7 @@ class ModuleEmptyState extends StatelessWidget {
                 title,
                 style: Theme.of(
                   context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 textAlign: TextAlign.center,
               ),
               if (subtitle != null) ...[
@@ -119,7 +119,7 @@ class ModuleErrorState extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
-    this.retryLabel = 'TRY AGAIN',
+    this.retryLabel = 'Try again',
     this.onRetry,
   });
 
@@ -143,7 +143,7 @@ class ModuleErrorState extends StatelessWidget {
                 title,
                 style: Theme.of(
                   context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 textAlign: TextAlign.center,
               ),
               if (subtitle != null) ...[
@@ -235,7 +235,7 @@ class ModuleInlineErrorState extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: Text(retryLabel.toUpperCase()),
+            child: Text(retryLabel),
           ),
       ],
     );
