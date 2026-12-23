@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/preference_row.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -82,13 +83,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         data: (settings) => ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            _buildSectionHeader(context, 'Preferences'),
+            const SectionHeading('Preferences'),
             const SizedBox(height: 16),
             Card(
               child: Column(
                 children: [
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Currency symbol',
                     subtitle: 'Current: ${settings.currency}',
                     icon: Icons.payments_outlined,
@@ -99,7 +99,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader(context, 'Reminders'),
+            const SectionHeading('Reminders'),
             const SizedBox(height: 16),
             Card(
               child: Column(
@@ -115,8 +115,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     },
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Notification permission',
                     subtitle: _checkingPermission
                         ? 'Checking...'
@@ -134,8 +133,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     },
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Default reminder time',
                     subtitle: _formatTimeForSettings(context, settings),
                     icon: Icons.schedule_outlined,
@@ -144,8 +142,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         : null,
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Time format',
                     subtitle: _timeFormatLabel(settings.reminderTimeFormat),
                     icon: Icons.access_time_filled_outlined,
@@ -159,37 +156,35 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader(context, 'Data'),
+            const SectionHeading('Data'),
             const SizedBox(height: 16),
             Card(
               child: Column(
                 children: [
-                  _buildListTile(
-                    context,
+                  const PreferenceRow(
                     title: 'Local-only storage',
                     subtitle: 'Data stays on this device unless you export it.',
                     icon: Icons.shield_outlined,
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Export data (JSON)',
-                    subtitle: 'Save an unencrypted JSON backup. Keep it private.',
+                    subtitle:
+                        'Save an unencrypted JSON backup. Keep it private.',
                     icon: Icons.download_outlined,
                     onTap: () => _exportDataJson(context, ref),
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Import data',
                     subtitle: 'Restore data from a JSON export file.',
                     icon: Icons.upload_outlined,
                     onTap: () => _importData(context, ref),
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Delete all data',
+                    destructive: true,
                     subtitle:
                         'Permanently erase tasks, habits, focus sessions, and journal entries.',
                     icon: Icons.delete_forever_outlined,
@@ -200,13 +195,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             // Monetization section removed. Now handled as a separate Pro page.
             const SizedBox(height: 32),
-            _buildSectionHeader(context, 'Widgets'),
+            const SectionHeading('Widgets'),
             const SizedBox(height: 16),
             Card(
               child: Column(
                 children: [
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Home screen widgets',
                     subtitle: _widgetStatusSubtitle(proState),
                     icon: Icons.widgets_outlined,
@@ -215,16 +209,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         : () => context.push('/upgrade'),
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  const PreferenceRow(
                     title: 'Widget setup',
                     subtitle:
                         'Long-press home screen → Widgets → ZENiT Focus or ZENiT Tasks',
                     icon: Icons.info_outline,
                   ),
                   dividerListTile,
-                  _buildListTile(
-                    context,
+                  PreferenceRow(
                     title: 'Refresh widget content',
                     subtitle: 'Show the latest tasks and focus time',
                     icon: Icons.sync_outlined,
@@ -235,7 +227,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             const SizedBox(height: 32),
             if (kDebugMode) ...[
-              _buildSectionHeader(context, 'Developer options'),
+              const SectionHeading('Developer options'),
               const SizedBox(height: 16),
               Card(
                 child: Column(
@@ -275,8 +267,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         },
                       ),
                       dividerListTile,
-                      _buildListTile(
-                        context,
+                      PreferenceRow(
                         title: 'Reset onboarding flow',
                         subtitle: 'Re-trigger the first-run welcome flow',
                         icon: Icons.restart_alt_outlined,
@@ -290,8 +281,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         },
                       ),
                       dividerListTile,
-                      _buildListTile(
-                        context,
+                      PreferenceRow(
                         title: 'Send test notification',
                         subtitle: 'Verify notification channel sound & alert',
                         icon: Icons.notification_important_outlined,
@@ -428,34 +418,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     if (context.mounted) {
       showSuccessSnackBar(context, 'All local data deleted.');
     }
-  }
-
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        letterSpacing: 0,
-      ),
-    );
-  }
-
-  Widget _buildListTile(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    VoidCallback? onTap,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: Theme.of(context).colorScheme.secondary),
-      title: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-      onTap: onTap,
-      trailing: onTap != null
-          ? const Icon(Icons.chevron_right, size: 20)
-          : null,
-    );
   }
 
   void _showCurrencyPicker(
