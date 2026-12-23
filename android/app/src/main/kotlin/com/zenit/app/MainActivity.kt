@@ -1,11 +1,11 @@
 package com.zenit.app
 
 import android.content.pm.ActivityInfo
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
 	companion object {
 		private const val ORIENTATION_CHANNEL = "zenit/orientation"
 		private const val METHOD_SET_AMBIENT_ROTATION_OVERRIDE = "setAmbientRotationOverride"

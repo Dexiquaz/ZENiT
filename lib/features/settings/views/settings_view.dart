@@ -15,6 +15,7 @@ import '../../../core/utils/provider_helpers.dart';
 import '../../../shared/utils/time_picker_helper.dart';
 import '../../../shared/utils/ui_helpers.dart';
 import '../../../shared/widgets/module_state_view.dart';
+import '../../calendar_journal/services/journal_lock_service.dart';
 import '../../todo/models/task_model.dart';
 import '../../todo/providers/todo_provider.dart';
 import '../../zen_mode/providers/zen_mode_provider.dart';
@@ -595,6 +596,20 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   }
 
   Future<void> _exportDataJson(BuildContext context, WidgetRef ref) async {
+    final lockNotifier = ref.read(journalLockProvider.notifier);
+    if (lockNotifier.isContentLocked) {
+      final outcome = await lockNotifier.authenticate(
+        reason: 'Unlock your journal to include entries in backup',
+      );
+      if (!context.mounted) return;
+      if (!outcome.isAuthenticated) {
+        showWarningSnackBar(
+          context,
+          outcome.message ?? 'Export canceled while journal is locked.',
+        );
+        return;
+      }
+    }
     try {
       final settings = ref.read(settingsProvider.notifier);
       final bytes = await withLoadingDialog(

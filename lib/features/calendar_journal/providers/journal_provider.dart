@@ -17,6 +17,18 @@ class SelectedDateNotifier extends Notifier<DateTime> {
   void select(DateTime date) => state = date;
 }
 
+final allJournalEntriesProvider = FutureProvider<List<JournalEntry>>((
+  ref,
+) async {
+  return DatabaseHelper().getAllJournalEntries();
+});
+
+final allJournalDraftsProvider = FutureProvider<List<JournalDraft>>((
+  ref,
+) async {
+  return DatabaseHelper().getAllJournalDrafts();
+});
+
 class JournalNotifier extends AsyncNotifier<List<JournalEntry>> {
   final _db = DatabaseHelper();
   @override
@@ -25,16 +37,32 @@ class JournalNotifier extends AsyncNotifier<List<JournalEntry>> {
     return _db.getJournalEntriesForDate(date);
   }
 
-  Future<void> addEntry(String title, String content, {String? mood}) async {
-    final date = ref.read(selectedDateProvider);
+  void _invalidateDerived() {
+    ref.invalidateSelf();
+    ref.invalidate(allJournalEntriesProvider);
+    ref.invalidate(allJournalDraftsProvider);
+    ref.invalidate(daysWithEntriesProvider);
+    ref.invalidate(dailyReflectionProvider);
+  }
+
+  Future<int> addEntry(
+    String title,
+    String content, {
+    String? mood,
+    DateTime? dateOverride,
+    String? draftKeyToClear,
+  }) async {
+    final DateTime date = dateOverride ?? ref.read(selectedDateProvider);
+    final now = DateTime.now();
     final timestamp = DateTime(
       date.year,
       date.month,
       date.day,
-      DateTime.now().hour,
-      DateTime.now().minute,
+      now.hour,
+      now.minute,
+      now.second,
     );
-    await _db.insertJournalEntry(
+    final id = await _db.insertJournalEntry(
       JournalEntry(
         timestamp: timestamp,
         title: title,
@@ -42,28 +70,49 @@ class JournalNotifier extends AsyncNotifier<List<JournalEntry>> {
         mood: mood,
       ),
     );
-    ref.invalidateSelf();
-    ref.invalidate(daysWithEntriesProvider);
+    if (draftKeyToClear != null) {
+      await _db.deleteJournalDraft(draftKeyToClear);
+    }
+    _invalidateDerived();
     await future;
+    return id;
   }
 
   Future<void> deleteEntry(int id) async {
     await _db.deleteJournalEntry(id);
-    ref.invalidateSelf();
-    ref.invalidate(daysWithEntriesProvider);
-    ref.invalidate(dailyReflectionProvider);
+    _invalidateDerived();
     await future;
   }
 
-  Future<void> updateEntry(JournalEntry entry) async {
+  Future<void> updateEntry(
+    JournalEntry entry, {
+    String? draftKeyToClear,
+  }) async {
     final updated = entry.copyWith(updatedAt: DateTime.now());
     await _db.updateJournalEntry(updated);
-    ref.invalidateSelf();
-    ref.invalidate(daysWithEntriesProvider);
-    if (updated.reflectionDate != null) {
-      ref.invalidate(dailyReflectionProvider(updated.reflectionDate!));
+    if (draftKeyToClear != null) {
+      await _db.deleteJournalDraft(draftKeyToClear);
     }
+    _invalidateDerived();
     await future;
+  }
+
+  Future<void> saveDraft(JournalDraft draft) async {
+    if (draft.isEmpty) {
+      await _db.deleteJournalDraft(draft.draftKey);
+    } else {
+      await _db.saveJournalDraft(draft);
+    }
+    ref.invalidate(allJournalDraftsProvider);
+  }
+
+  Future<JournalDraft?> loadDraft(String draftKey) {
+    return _db.getJournalDraft(draftKey);
+  }
+
+  Future<void> deleteDraft(String draftKey) async {
+    await _db.deleteJournalDraft(draftKey);
+    ref.invalidate(allJournalDraftsProvider);
   }
 
   Future<JournalEntry> saveDailyReflection({
@@ -81,9 +130,7 @@ class JournalNotifier extends AsyncNotifier<List<JournalEntry>> {
       reflectionSnapshot: reflectionSnapshot,
     );
     await _db.deleteJournalDraft(JournalDraft.reflectionKey(reflectionDate));
-    ref.invalidateSelf();
-    ref.invalidate(daysWithEntriesProvider);
-    ref.invalidate(dailyReflectionProvider(reflectionDate));
+    _invalidateDerived();
     await future;
     return saved;
   }

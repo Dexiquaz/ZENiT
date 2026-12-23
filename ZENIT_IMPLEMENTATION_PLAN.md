@@ -52,8 +52,8 @@ Keep the themed bottom sheet scrollable and comfortable with the keyboard open. 
 | Unfinished business | Show only overdue and due-today tasks. Allow completion, moving to tomorrow, choosing a date or leaving unchanged. Never automatically reschedule. |
 | Quick reflection | Offer an optional mood, note and explicit Save to journal action. Reopen and edit the same daily reflection from either screen. |
 
-- [ ] Audit task completion timestamps, due dates, habit schedules, focus sessions and local day boundaries. Count work completed on the selected day separately from tasks due that day. Do not count the entire task list as today's activity.
-- [ ] If history is insufficient, omit the comparison or explain when it becomes available. Keep comparisons neutral and avoid unsupported claims.
+- [x] Audit task completion timestamps, due dates, habit schedules, focus sessions and local day boundaries. Count work completed on the selected day separately from tasks due that day. Do not count the entire task list as today's activity.
+- [x] If history is insufficient, omit the comparison or explain when it becomes available. Keep comparisons neutral and avoid unsupported claims.
 
 ## 06–10. Habits, Tasks and forms
 
@@ -84,8 +84,8 @@ Keep the themed bottom sheet scrollable and comfortable with the keyboard open. 
 | 12.7 Insights | Free entry counts, days journaled and streaks. Pro history views, mood trends, heatmap, productivity comparisons and monthly reports. Avoid medical interpretations. |
 | 12.8 Privacy | Optional biometric lock with device credential fallback, auto-lock and hidden previews. Protect drafts, search, insights, reflections and export paths. Explain the limits of the lock and unencrypted JSON. |
 
-- [ ] Use one shared reflection record. Test repeated saves, concurrent edits, deletion, import and midnight rollover. Never infer a reflection from an old entry's title or date alone.
-- [ ] Test canceled authentication, unavailable biometrics, backgrounding and re-entry. Ensure locked journal content cannot appear through Daily Review or other previews.
+- [x] Use one shared reflection record. Test repeated saves, concurrent edits, deletion, import and midnight rollover. Never infer a reflection from an old entry's title or date alone.
+- [x] Test canceled authentication, unavailable biometrics, backgrounding and re-entry. Ensure locked journal content cannot appear through Daily Review or other previews.
 
 ## 13. More and Settings
 
@@ -133,7 +133,7 @@ Merge Settings into **More**. Replace the redundant settings hub with grouped ro
 - [x] Test all four editors at 340 × 720 logical pixels with 130% text and a simulated 340-pixel keyboard. Fix reminder overflow and allow deadline controls to stack.
 - [x] All 29 Flutter tests passed. Static analysis found no issues. The notification initialization warning from Phase 1 remains in the test environment.
 - [ ] Verify keyboards and TalkBack on a physical phone. Current cards use standard Material feedback. Connect the app-specific haptic preference when implementing 13.3.
-- [ ] Verify saved reflections open as Journal entries when implementing 12.5 in Phase 4.
+- [x] Verify saved reflections open as Journal entries when implementing 12.5 in Phase 4.
 
 ## Release checklist
 

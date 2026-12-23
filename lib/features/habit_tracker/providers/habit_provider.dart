@@ -9,6 +9,13 @@ final habitListProvider = AsyncNotifierProvider<HabitNotifier, List<Habit>>(
   HabitNotifier.new,
 );
 
+final habitScheduleHistoryProvider = FutureProvider<List<HabitScheduleChange>>(
+  (ref) async {
+    ref.watch(habitListProvider);
+    return DatabaseHelper().getHabitScheduleHistory();
+  },
+);
+
 class HabitNotifier extends AsyncNotifier<List<Habit>> {
   final _dbHelper = DatabaseHelper();
   final _notifications = NotificationService.instance;
