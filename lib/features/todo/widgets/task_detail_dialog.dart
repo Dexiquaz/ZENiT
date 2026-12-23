@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/editor_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/task_model.dart';
 import '../providers/todo_provider.dart';
@@ -38,239 +39,199 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
   @override
   Widget build(BuildContext context) {
     ref.watch(proAccessProvider);
-    final reminderDecision = ref.read(proAccessProvider.notifier).reminderDecision();
+    final reminderDecision = ref
+        .read(proAccessProvider.notifier)
+        .reminderDecision();
     final canUseReminders = reminderDecision.allowed;
 
     final projects = ref.watch(projectListProvider);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.task == null ? 'New task' : 'Edit task',
-                  style: Theme.of(context).textTheme.headlineSmall,
+    return EditorSheet(
+      submitLabel: widget.task == null ? 'Create' : 'Save',
+      onSubmit: _saveTask,
+      children: [
+        Text(
+          widget.task == null ? 'New task' : 'Edit task',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _titleController,
+          decoration: const InputDecoration(
+            labelText: 'Title',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        const SizedBox(height: 16),
+        Text('Category', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        projects.when(
+          data: (projectList) {
+            return DropdownButtonFormField<int?>(
+              initialValue: _selectedProjectId,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 14,
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Title',
-                    border: OutlineInputBorder(),
-                  ),
-                  autofocus: true,
+              ),
+              hint: const Text('No category'),
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('No category'),
                 ),
-                const SizedBox(height: 16),
-                Text('Category', style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 8),
-                projects.when(
-                  data: (projectList) {
-                    return DropdownButtonFormField<int?>(
-                      initialValue: _selectedProjectId,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 14,
-                        ),
-                      ),
-                      hint: const Text('No category'),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('No category'),
-                        ),
-                        ...projectList.map(
-                          (project) => DropdownMenuItem<int?>(
-                            value: project.id,
-                            child: Text(project.name),
-                          ),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedProjectId = value;
-                        });
-                      },
-                    );
-                  },
-                  loading: () => const ModuleInlineLoadingState(
-                    label: 'Loading categories',
+                ...projectList.map(
+                  (project) => DropdownMenuItem<int?>(
+                    value: project.id,
+                    child: Text(project.name),
                   ),
-                  error: (_, __) => ModuleInlineErrorState(
-                    label: 'Could not load categories',
-                    onRetry: () => ref.invalidate(projectListProvider),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text('Priority', style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<TaskPriority>(
-                    showSelectedIcon: false,
-                    style: ButtonStyle(
-                      textStyle: WidgetStatePropertyAll(
-                        Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                      padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                      ),
-                    ),
-                    segments: const [
-                      ButtonSegment(
-                        value: TaskPriority.low,
-                        label: Text('Low'),
-                      ),
-                      ButtonSegment(
-                        value: TaskPriority.medium,
-                        label: Text('Med'),
-                      ),
-                      ButtonSegment(
-                        value: TaskPriority.high,
-                        label: Text('High'),
-                      ),
-                    ],
-                    selected: {_priority},
-                    onSelectionChanged: (v) =>
-                        setState(() => _priority = v.first),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text('Deadline', style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: _dueDate ?? DateTime.now(),
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime(2030),
-                          );
-                          if (date != null) {
-                            setState(() {
-                              _dueDate = DateTime(
-                                date.year,
-                                date.month,
-                                date.day,
-                                _dueDate?.hour ?? 0,
-                                _dueDate?.minute ?? 0,
-                              );
-                            });
-                          }
-                        },
-                        icon: const Icon(Icons.calendar_today, size: 18),
-                        label: Text(
-                          _dueDate == null
-                              ? 'Select date'
-                              : '${_dueDate!.year}.${_dueDate!.month.toString().padLeft(2, '0')}.${_dueDate!.day.toString().padLeft(2, '0')}',
-                          overflow: TextOverflow.visible,
-                          softWrap: false,
-                        ),
-                      ),
-                    ),
-                    if (_dueDate != null) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            final time = await showZenitTimePicker(
-                              context: context,
-                              initialTime: TimeOfDay.fromDateTime(
-                                _dueDate ?? DateTime.now(),
-                              ),
-                            );
-                            if (time != null) {
-                              setState(() {
-                                _dueDate = DateTime(
-                                  _dueDate!.year,
-                                  _dueDate!.month,
-                                  _dueDate!.day,
-                                  time.hour,
-                                  time.minute,
-                                );
-                              });
-                            }
-                          },
-                          icon: const Icon(Icons.access_time, size: 18),
-                          label: Text(
-                            '${_dueDate!.hour.toString().padLeft(2, '0')}:${_dueDate!.minute.toString().padLeft(2, '0')}',
-                            overflow: TextOverflow.visible,
-                            softWrap: false,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (_dueDate != null)
-                  SwitchListTile.adaptive(
-                    value: _remindAtDeadline,
-                    title: Row(
-                      children: [
-                        const Text('Remind at deadline'),
-                        if (!canUseReminders) ...[
-                          const SizedBox(width: 8),
-                          Icon(Icons.workspace_premium, size: 16, color: Theme.of(context).colorScheme.primary),
-                        ],
-                      ],
-                    ),
-                    subtitle: const Text('Send a local notification on due time'),
-                    contentPadding: EdgeInsets.zero,
-                    onChanged: canUseReminders
-                        ? (v) => setState(() => _remindAtDeadline = v)
-                        : (_) {
-                            showWarningSnackBar(context, reminderDecision.message ?? 'Upgrade to ZENiT Pro.');
-                            context.push('/upgrade');
-                          },
-                  ),
-                if (_dueDate != null)
-                  TextButton.icon(
-                    onPressed: () => setState(() {
-                      _dueDate = null;
-                      _remindAtDeadline = false;
-                    }),
-                    icon: const Icon(Icons.close, size: 16),
-                    label: const Text('Clear deadline'),
-                  ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _saveTask,
-                        child: Text(widget.task == null ? 'Create' : 'Save'),
-                      ),
-                    ),
-                  ],
                 ),
               ],
-            ),
+              onChanged: (value) {
+                setState(() {
+                  _selectedProjectId = value;
+                });
+              },
+            );
+          },
+          loading: () =>
+              const ModuleInlineLoadingState(label: 'Loading categories'),
+          error: (_, __) => ModuleInlineErrorState(
+            label: 'Could not load categories',
+            onRetry: () => ref.invalidate(projectListProvider),
           ),
         ),
-      ),
+        const SizedBox(height: 16),
+        Text('Priority', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<TaskPriority>(
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              textStyle: WidgetStatePropertyAll(
+                Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0,
+                ),
+              ),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              ),
+            ),
+            segments: const [
+              ButtonSegment(value: TaskPriority.low, label: Text('Low')),
+              ButtonSegment(value: TaskPriority.medium, label: Text('Med')),
+              ButtonSegment(value: TaskPriority.high, label: Text('High')),
+            ],
+            selected: {_priority},
+            onSelectionChanged: (v) => setState(() => _priority = v.first),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text('Deadline', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        OverflowBar(
+          spacing: 8,
+          overflowSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () async {
+                final date = await showDatePicker(
+                  context: context,
+                  initialDate: _dueDate ?? DateTime.now(),
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime(2030),
+                );
+                if (date != null) {
+                  setState(() {
+                    _dueDate = DateTime(
+                      date.year,
+                      date.month,
+                      date.day,
+                      _dueDate?.hour ?? 0,
+                      _dueDate?.minute ?? 0,
+                    );
+                  });
+                }
+              },
+              icon: const Icon(Icons.calendar_today, size: 18),
+              label: Text(
+                _dueDate == null
+                    ? 'Select date'
+                    : '${_dueDate!.year}.${_dueDate!.month.toString().padLeft(2, '0')}.${_dueDate!.day.toString().padLeft(2, '0')}',
+              ),
+            ),
+            if (_dueDate != null) ...[
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final time = await showZenitTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay.fromDateTime(
+                      _dueDate ?? DateTime.now(),
+                    ),
+                  );
+                  if (time != null) {
+                    setState(() {
+                      _dueDate = DateTime(
+                        _dueDate!.year,
+                        _dueDate!.month,
+                        _dueDate!.day,
+                        time.hour,
+                        time.minute,
+                      );
+                    });
+                  }
+                },
+                icon: const Icon(Icons.access_time, size: 18),
+                label: Text(
+                  '${_dueDate!.hour.toString().padLeft(2, '0')}:${_dueDate!.minute.toString().padLeft(2, '0')}',
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (_dueDate != null)
+          SwitchListTile.adaptive(
+            value: _remindAtDeadline,
+            title: Row(
+              children: [
+                const Flexible(child: Text('Remind at deadline')),
+                if (!canUseReminders) ...[
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.workspace_premium,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
+              ],
+            ),
+            subtitle: const Text('Send a local notification on due time'),
+            contentPadding: EdgeInsets.zero,
+            onChanged: canUseReminders
+                ? (v) => setState(() => _remindAtDeadline = v)
+                : (_) {
+                    showWarningSnackBar(
+                      context,
+                      reminderDecision.message ?? 'Upgrade to ZENiT Pro.',
+                    );
+                    context.push('/upgrade');
+                  },
+          ),
+        if (_dueDate != null)
+          TextButton.icon(
+            onPressed: () => setState(() {
+              _dueDate = null;
+              _remindAtDeadline = false;
+            }),
+            icon: const Icon(Icons.close, size: 16),
+            label: const Text('Clear deadline'),
+          ),
+      ],
     );
   }
 

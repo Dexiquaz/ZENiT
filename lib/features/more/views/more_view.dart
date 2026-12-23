@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/providers/pro_access_provider.dart';
-import '../../dashboard/widgets/daily_review_dialog.dart';
 
 class MoreView extends ConsumerWidget {
   const MoreView({super.key});
@@ -17,33 +16,6 @@ class MoreView extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         children: [
-          Text(
-            'Daily tools',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.primary,
-              letterSpacing: 0,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Review the day and manage app settings.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Core Tools Section
-          _MoreHubCard(
-            icon: Icons.nightlight_round_outlined,
-            title: 'Daily review',
-            subtitle: 'Progress from today and tasks still open',
-            accentColor: theme.colorScheme.secondary,
-            onTap: () => DailyReviewDialog.show(context),
-          ),
-          const SizedBox(height: 24),
-
           Text(
             'Preferences & access',
             style: theme.textTheme.labelLarge?.copyWith(

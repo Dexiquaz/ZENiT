@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/editor_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/providers/pro_access_provider.dart';
@@ -35,187 +36,159 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
   @override
   Widget build(BuildContext context) {
     ref.watch(proAccessProvider);
-    final reminderDecision = ref.read(proAccessProvider.notifier).reminderDecision();
+    final reminderDecision = ref
+        .read(proAccessProvider.notifier)
+        .reminderDecision();
     final canUseReminders = reminderDecision.allowed;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'New habit',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Title',
-                    border: OutlineInputBorder(),
-                  ),
-                  autofocus: true,
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _descController,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _categoryController,
-                  decoration: const InputDecoration(
-                    labelText: 'Category',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Recurrence',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<HabitRecurrence>(
-                    showSelectedIcon: false,
-                    style: ButtonStyle(
-                      textStyle: WidgetStatePropertyAll(
-                        Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                      padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                      ),
-                    ),
-                    segments: HabitRecurrence.values.map((r) {
-                      return ButtonSegment<HabitRecurrence>(
-                        value: r,
-                        label: Text(
-                          r.label,
-                          softWrap: false,
-                          overflow: TextOverflow.fade,
-                        ),
-                      );
-                    }).toList(),
-                    selected: {_recurrence},
-                    onSelectionChanged: (set) {
-                      setState(() => _recurrence = set.first);
-                    },
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: Row(
-                    children: [
-                      const Text('Enable reminder'),
-                      if (!canUseReminders) ...[
-                        const SizedBox(width: 8),
-                        Icon(Icons.workspace_premium, size: 16, color: Theme.of(context).colorScheme.primary),
-                      ],
-                    ],
-                  ),
-                  subtitle: const Text('Schedule notifications for this habit'),
-                  value: _reminderEnabled,
-                  onChanged: canUseReminders
-                      ? (value) => setState(() => _reminderEnabled = value)
-                      : (_) {
-                          showWarningSnackBar(context, reminderDecision.message ?? 'Upgrade to ZENiT Pro.');
-                          context.push('/upgrade');
-                        },
-                ),
-                if (_reminderEnabled) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final selected = await _showReminderTimePicker(context);
-                      if (selected != null) {
-                        setState(() => _reminderTime = selected);
-                      }
-                    },
-                    icon: const Icon(Icons.access_time_outlined, size: 18),
-                    label: Text('Time ${_formatTime(_reminderTime)}'),
-                  ),
-                  if (_recurrence == HabitRecurrence.weekly) ...[
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
-                      initialValue: _weeklyReminderWeekday,
-                      decoration: const InputDecoration(
-                        labelText: 'Weekday',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: List.generate(7, (i) => i + 1).map((weekday) {
-                        return DropdownMenuItem<int>(
-                          value: weekday,
-                          child: Text(_weekdayLabel(weekday)),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _weeklyReminderWeekday = value);
-                        }
-                      },
-                    ),
-                  ],
-                  if (_recurrence == HabitRecurrence.monthly) ...[
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
-                      initialValue: _monthlyReminderDay,
-                      decoration: const InputDecoration(
-                        labelText: 'Day of month',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: List.generate(31, (i) => i + 1).map((day) {
-                        return DropdownMenuItem<int>(
-                          value: day,
-                          child: Text('Day $day'),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _monthlyReminderDay = value);
-                        }
-                      },
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _createHabit,
-                        child: const Text('Create'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+    return EditorSheet(
+      submitLabel: 'Create',
+      onSubmit: _createHabit,
+      children: [
+        Text('New habit', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _titleController,
+          decoration: const InputDecoration(
+            labelText: 'Title',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _descController,
+          decoration: const InputDecoration(
+            labelText: 'Description',
+            border: OutlineInputBorder(),
           ),
         ),
-      ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _categoryController,
+          decoration: const InputDecoration(
+            labelText: 'Category',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text('Recurrence', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<HabitRecurrence>(
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              textStyle: WidgetStatePropertyAll(
+                Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0,
+                ),
+              ),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              ),
+            ),
+            segments: HabitRecurrence.values.map((r) {
+              return ButtonSegment<HabitRecurrence>(
+                value: r,
+                label: Text(
+                  r.label,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                ),
+              );
+            }).toList(),
+            selected: {_recurrence},
+            onSelectionChanged: (set) {
+              setState(() => _recurrence = set.first);
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            children: [
+              const Flexible(child: Text('Enable reminder')),
+              if (!canUseReminders) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.workspace_premium,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ],
+            ],
+          ),
+          subtitle: const Text('Schedule notifications for this habit'),
+          value: _reminderEnabled,
+          onChanged: canUseReminders
+              ? (value) => setState(() => _reminderEnabled = value)
+              : (_) {
+                  showWarningSnackBar(
+                    context,
+                    reminderDecision.message ?? 'Upgrade to ZENiT Pro.',
+                  );
+                  context.push('/upgrade');
+                },
+        ),
+        if (_reminderEnabled) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final selected = await _showReminderTimePicker(context);
+              if (selected != null) {
+                setState(() => _reminderTime = selected);
+              }
+            },
+            icon: const Icon(Icons.access_time_outlined, size: 18),
+            label: Text('Time ${_formatTime(_reminderTime)}'),
+          ),
+          if (_recurrence == HabitRecurrence.weekly) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _weeklyReminderWeekday,
+              decoration: const InputDecoration(
+                labelText: 'Weekday',
+                border: OutlineInputBorder(),
+              ),
+              items: List.generate(7, (i) => i + 1).map((weekday) {
+                return DropdownMenuItem<int>(
+                  value: weekday,
+                  child: Text(_weekdayLabel(weekday)),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _weeklyReminderWeekday = value);
+                }
+              },
+            ),
+          ],
+          if (_recurrence == HabitRecurrence.monthly) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _monthlyReminderDay,
+              decoration: const InputDecoration(
+                labelText: 'Day of month',
+                border: OutlineInputBorder(),
+              ),
+              items: List.generate(31, (i) => i + 1).map((day) {
+                return DropdownMenuItem<int>(
+                  value: day,
+                  child: Text('Day $day'),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _monthlyReminderDay = value);
+                }
+              },
+            ),
+          ],
+        ],
+      ],
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/item_actions.dart';
 import '../../../shared/widgets/module_bottom_action.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ class HabitTrackerView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final habitState = ref.watch(habitListProvider);
+    ref.watch(proAccessProvider);
     final proNotifier = ref.read(proAccessProvider.notifier);
     final habitCount = habitState.hasValue ? habitState.value!.length : 0;
     final habitGateDecision = proNotifier.habitCreationDecision(habitCount);
@@ -91,28 +93,30 @@ class HabitTrackerView extends ConsumerWidget {
     final tDay = today.day;
     int completedToday = habits.where((h) {
       return h.completionDates.any(
-        (d) =>
-            d.year == tYear &&
-            d.month == tMonth &&
-            d.day == tDay,
+        (d) => d.year == tYear && d.month == tMonth && d.day == tDay,
       );
     }).length;
 
-    double efficiency = habits.isEmpty
-        ? 0
-        : (completedToday / habits.length) * 100;
-
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _StatItem(
-              label: 'Completed today',
-              value: '$completedToday/${habits.length}',
+            Expanded(
+              child: Text(
+                'Completed today',
+                style: theme.textTheme.titleMedium,
+              ),
             ),
-            _StatItem(label: 'Efficiency', value: '${efficiency.toInt()}%'),
+            const SizedBox(width: 8),
+            Text(
+              '$completedToday/${habits.length}',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),
@@ -136,131 +140,85 @@ class _HabitCardState extends ConsumerState<_HabitCard> {
     final tMonth = today.month;
     final tDay = today.day;
     final isCompletedToday = widget.habit.completionDates.any(
-      (d) =>
-          d.year == tYear && d.month == tMonth && d.day == tDay,
+      (d) => d.year == tYear && d.month == tMonth && d.day == tDay,
     );
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.habit.title,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+      clipBehavior: Clip.antiAlias,
+      child: ItemActionSurface(
+        key: ValueKey(widget.habit.id),
+        title: widget.habit.title,
+        itemName: 'habit',
+        onEdit: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => EditHabitSheet(habit: widget.habit),
+        ),
+        onDelete: () =>
+            ref.read(habitListProvider.notifier).deleteHabit(widget.habit.id!),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.habit.title,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.habit.category,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                          letterSpacing: 0,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(height: 4),
+                        Text(
+                          widget.habit.category,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                letterSpacing: 0,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Checkbox(
-                  value: isCompletedToday,
-                  onChanged: (v) {
-                    ref
-                        .read(habitListProvider.notifier)
-                        .toggleHabitCompletion(widget.habit, DateTime.now());
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (widget.habit.description.isNotEmpty) ...[
-              Text(
-                widget.habit.description,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                  Checkbox(
+                    value: isCompletedToday,
+                    onChanged: (v) {
+                      ref
+                          .read(habitListProvider.notifier)
+                          .toggleHabitCompletion(widget.habit, DateTime.now());
+                    },
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
-            ],
-            PowerGrid(completionDates: widget.habit.completionDates),
-            const Divider(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+              if (widget.habit.description.isNotEmpty) ...[
                 Text(
-                  widget.habit.recurrence.label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
+                  widget.habit.description,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      onPressed: () {
-                        showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          useSafeArea: true,
-                          builder: (context) {
-                            return EditHabitSheet(habit: widget.habit);
-                          },
-                        );
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 20),
-                      onPressed: () => ref
-                          .read(habitListProvider.notifier)
-                          .deleteHabit(widget.habit.id!),
-                    ),
-                  ],
-                ),
+                const SizedBox(height: 16),
               ],
-            ),
-          ],
+              PowerGrid(completionDates: widget.habit.completionDates),
+              const SizedBox(height: 12),
+              Text(
+                widget.habit.recurrence.label,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _StatItem extends StatelessWidget {
-  final String label;
-  final String value;
-  const _StatItem({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-            letterSpacing: 0,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }

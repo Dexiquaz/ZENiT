@@ -111,37 +111,67 @@ class DashboardView extends ConsumerWidget {
             const SizedBox(height: 16),
 
             // 2. Daily Summary Strip
-            InkWell(
-              onTap: () => DailyReviewDialog.show(context),
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerLow,
+            Semantics(
+              button: true,
+              child: Material(
+                color: theme.colorScheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
+                  side: BorderSide(
                     color: theme.colorScheme.outlineVariant.withAlpha(40),
                     width: 0.8,
                   ),
                 ),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceAround,
-                  spacing: 16,
-                  runSpacing: 12,
-                  children: [
-                    _MetricPill(
-                      value: '${pendingTasks.length}',
-                      label: 'Open tasks',
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => DailyReviewDialog.show(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
                     ),
-                    _MetricPill(
-                      value: '$completedHabitsCount/${habits.length}',
-                      label: 'Habits',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.spaceAround,
+                          spacing: 16,
+                          runSpacing: 12,
+                          children: [
+                            _MetricPill(
+                              value: '${pendingTasks.length}',
+                              label: 'Open tasks',
+                            ),
+                            _MetricPill(
+                              value: '$completedHabitsCount/${habits.length}',
+                              label: 'Habits',
+                            ),
+                            _MetricPill(value: focusLabel, label: 'Focus time'),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'View daily review',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    _MetricPill(value: focusLabel, label: 'Focus time'),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -158,9 +188,6 @@ class DashboardView extends ConsumerWidget {
             // 5. TODAY'S HABITS
             _buildHabitsSection(context, ref, habitState, habits, now),
             const SizedBox(height: 24),
-
-            // 6. Evening Review Banner
-            _buildReviewBanner(context),
           ],
         ),
       ),
@@ -571,73 +598,6 @@ class DashboardView extends ConsumerWidget {
             );
           }),
       ],
-    );
-  }
-
-  Widget _buildReviewBanner(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withAlpha(40),
-          width: 0.8,
-        ),
-      ),
-      child: InkWell(
-        onTap: () => DailyReviewDialog.show(context),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.secondary.withAlpha(25),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.nightlight_round_outlined,
-                  size: 22,
-                  color: theme.colorScheme.secondary,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Evening review',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.secondary,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Reflect on your focus, habits, and glance at tomorrow.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

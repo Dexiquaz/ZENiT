@@ -13,6 +13,7 @@ class Task {
   final bool pinned;
   final bool completed;
   final DateTime createdAt;
+  final DateTime? completedAt;
 
   Task({
     this.id,
@@ -25,6 +26,7 @@ class Task {
     this.pinned = false,
     this.completed = false,
     required this.createdAt,
+    this.completedAt,
   });
 
   Map<String, dynamic> toMap() => {
@@ -38,6 +40,7 @@ class Task {
     'is_pinned': pinned ? 1 : 0,
     'completed': completed ? 1 : 0,
     'created_at': createdAt.toIso8601String(),
+    'completed_at': completedAt?.toIso8601String(),
   };
 
   factory Task.fromMap(Map<String, dynamic> map) => Task(
@@ -53,6 +56,9 @@ class Task {
     pinned: (map['is_pinned'] ?? 0) == 1,
     completed: (map['completed'] ?? 0) == 1,
     createdAt: DateTime.parse(map['created_at']),
+    completedAt: map['completed_at'] != null
+        ? DateTime.parse(map['completed_at'] as String)
+        : null,
   );
 
   Task copyWith({
@@ -66,6 +72,7 @@ class Task {
     bool? pinned,
     bool? completed,
     DateTime? createdAt,
+    Object? completedAt = _unset,
   }) => Task(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -79,6 +86,9 @@ class Task {
     pinned: pinned ?? this.pinned,
     completed: completed ?? this.completed,
     createdAt: createdAt ?? this.createdAt,
+    completedAt: identical(completedAt, _unset)
+        ? this.completedAt
+        : completedAt as DateTime?,
   );
 }
 
