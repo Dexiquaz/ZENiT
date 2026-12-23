@@ -152,7 +152,11 @@ class _DailyReviewDialogState extends ConsumerState<DailyReviewDialog> {
     final theme = Theme.of(context);
     final now = DateTime.now();
     final todayKey = localDateKey(now);
-    final isPro = ref.watch(proAccessProvider).value ?? false;
+    ref.watch(proAccessProvider);
+    final isPro = ref
+        .read(proAccessProvider.notifier)
+        .reviewPeriodComparisonDecision()
+        .allowed;
     final tasks = ref.watch(allTaskListProvider).value ?? const [];
     final habits = ref.watch(habitListProvider).value ?? const [];
     final scheduleHistory =

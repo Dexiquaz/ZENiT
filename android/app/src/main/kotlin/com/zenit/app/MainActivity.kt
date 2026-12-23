@@ -1,5 +1,6 @@
 package com.zenit.app
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
@@ -16,6 +17,7 @@ class MainActivity : FlutterFragmentActivity() {
 		private const val METHOD_SET_AMBIENT_ROTATION_OVERRIDE = "setAmbientRotationOverride"
 		private const val METHOD_CLEAR_AMBIENT_ROTATION_OVERRIDE = "clearAmbientRotationOverride"
 		private const val METHOD_OPEN_NOTIFICATION_SETTINGS = "openNotificationSettings"
+		private const val METHOD_OPEN_SUBSCRIPTION_MANAGEMENT = "openSubscriptionManagement"
 	}
 
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -55,6 +57,19 @@ class MainActivity : FlutterFragmentActivity() {
 					}
 					startActivity(intent)
 					result.success(true)
+				}
+				METHOD_OPEN_SUBSCRIPTION_MANAGEMENT -> {
+					val productId = call.argument<String>("productId") ?: "zenit_pro_monthly"
+					val uri = Uri.parse(
+						"https://play.google.com/store/account/subscriptions?sku=${Uri.encode(productId)}&package=$packageName",
+					)
+					val intent = Intent(Intent.ACTION_VIEW, uri)
+					try {
+						startActivity(intent)
+						result.success(true)
+					} catch (_: ActivityNotFoundException) {
+						result.success(false)
+					}
 				}
 				else -> result.notImplemented()
 			}

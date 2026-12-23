@@ -324,7 +324,10 @@ class _JournalEditorViewState extends ConsumerState<JournalEditorView> {
   }
 
   Future<void> _openPromptsSheet() async {
-    final isPro = ref.read(proAccessProvider).value ?? false;
+    final isPro = ref
+        .read(proAccessProvider.notifier)
+        .advancedPromptsDecision()
+        .allowed;
     final selected = await showModalBottomSheet<JournalPrompt>(
       context: context,
       isScrollControlled: true,

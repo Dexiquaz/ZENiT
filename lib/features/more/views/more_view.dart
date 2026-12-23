@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/providers/pro_access_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../shared/utils/legal_copy.dart';
 import '../../../shared/utils/ui_helpers.dart';
 import '../../../shared/widgets/preference_row.dart';
 import '../../calendar_journal/widgets/journal_lock_gate.dart';
@@ -51,8 +52,11 @@ class _MoreViewState extends ConsumerState<MoreView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final proState = ref.watch(proAccessProvider);
-    final isPro = proState.value ?? false;
+    final proSnapshot = ref.watch(proEntitlementStatusProvider);
+    final canUseWidgets = ref
+        .read(proAccessProvider.notifier)
+        .widgetsDecision()
+        .allowed;
     final settings = ref.watch(settingsProvider).value ?? UserSettings();
 
     final backupSubtitle = _lastExportedAt == null
@@ -63,37 +67,13 @@ class _MoreViewState extends ConsumerState<MoreView> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
         children: [
-          // Membership card (finalized billing states land in Phase 6)
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 10,
-              ),
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.workspace_premium_outlined,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              title: Text(
-                isPro ? 'ZENiT Pro' : 'Explore Pro',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                isPro
-                    ? 'Pro features are active · Manage plan'
-                    : 'Unlock Ambient View, live widgets & Pro insights',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(isPro ? '/pro' : '/upgrade'),
+          _MembershipCard(
+            snapshot: proSnapshot,
+            onTap: () => context.push(
+              proSnapshot.isSubscriber ||
+                      proSnapshot.status == ProOwnershipStatus.pending
+                  ? '/pro'
+                  : '/upgrade',
             ),
           ),
 
@@ -129,7 +109,7 @@ class _MoreViewState extends ConsumerState<MoreView> {
                 const Divider(height: 1),
                 PreferenceRow(
                   title: 'Widgets',
-                  subtitle: isPro
+                  subtitle: canUseWidgets
                       ? 'Previews, setup & refresh'
                       : 'Previews & setup · Pro',
                   icon: Icons.widgets_outlined,
@@ -201,15 +181,13 @@ class _MoreViewState extends ConsumerState<MoreView> {
                 ),
                 const Divider(height: 1),
                 PreferenceRow(
-                  title: 'Privacy policy & terms',
+                  title: zenitPrivacyAndTermsTitle,
                   subtitle: 'Offline-first data practices',
                   icon: Icons.description_outlined,
                   onTap: () => showInfoDialog(
                     context,
-                    title: 'Privacy policy & terms',
-                    body:
-                        'ZENiT stores your data locally in an encrypted SQLCipher database on this device with no ads or tracking SDKs.\n\n'
-                        'JSON backups you export are unencrypted files under your control. Subscriptions are managed through Google Play.',
+                    title: zenitPrivacyAndTermsTitle,
+                    body: zenitPrivacyAndTermsBody,
                   ),
                 ),
                 const Divider(height: 1),
@@ -248,9 +226,11 @@ class _MoreViewState extends ConsumerState<MoreView> {
                     SwitchListTile.adaptive(
                       title: const Text('ZENiT Pro (Simulated)'),
                       subtitle: Text(
-                        isPro ? 'Pro features active' : 'Free limits active',
+                        proSnapshot.hasProAccess
+                            ? 'Pro features active'
+                            : 'Free limits active',
                       ),
-                      value: isPro,
+                      value: proSnapshot.hasProAccess,
                       onChanged: (value) async {
                         await ref
                             .read(proAccessProvider.notifier)
@@ -286,7 +266,10 @@ class _MoreViewState extends ConsumerState<MoreView> {
                         await NotificationService.instance
                             .showTestNotification();
                         if (context.mounted) {
-                          showSuccessSnackBar(context, 'Test notification sent!');
+                          showSuccessSnackBar(
+                            context,
+                            'Test notification sent!',
+                          );
                         }
                       },
                     ),
@@ -308,6 +291,88 @@ class _MoreViewState extends ConsumerState<MoreView> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MembershipCard extends StatelessWidget {
+  const _MembershipCard({required this.snapshot, required this.onTap});
+
+  final ProEntitlementSnapshot snapshot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (title, subtitle, icon) = switch (snapshot.status) {
+      ProOwnershipStatus.active => (
+        'ZENiT Pro',
+        'Monthly plan · Manage subscription',
+        Icons.verified_outlined,
+      ),
+      ProOwnershipStatus.devSimulated => (
+        'ZENiT Pro',
+        'Monthly plan · Simulated · Manage subscription',
+        Icons.developer_mode_outlined,
+      ),
+      ProOwnershipStatus.pending => (
+        'Payment pending',
+        'Confirm status in Google Play',
+        Icons.schedule_outlined,
+      ),
+      ProOwnershipStatus.expired => (
+        'Subscription expired',
+        'All records saved · Explore Pro',
+        Icons.workspace_premium_outlined,
+      ),
+      ProOwnershipStatus.offline =>
+        snapshot.hasProAccess
+            ? (
+                'ZENiT Pro',
+                'Monthly plan · Offline (last verified active)',
+                Icons.cloud_off_outlined,
+              )
+            : (
+                'Explore Pro',
+                'Offline · Tap to check membership',
+                Icons.cloud_off_outlined,
+              ),
+      ProOwnershipStatus.unknown => (
+        'Explore Pro',
+        'Membership not verified · Tap to check',
+        Icons.workspace_premium_outlined,
+      ),
+      ProOwnershipStatus.free => (
+        'Explore Pro',
+        'Unlimited tasks, habits & Pro insights',
+        Icons.workspace_premium_outlined,
+      ),
+    };
+
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 10,
+        ),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: theme.colorScheme.primary),
+        ),
+        title: Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
       ),
     );
   }

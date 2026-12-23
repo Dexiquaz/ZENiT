@@ -5,9 +5,7 @@ import '../models/task_model.dart';
 import '../providers/todo_provider.dart';
 import '../../../shared/widgets/module_state_view.dart';
 import '../../../shared/utils/time_picker_helper.dart';
-import 'package:go_router/go_router.dart';
 import '../../../core/providers/pro_access_provider.dart';
-import '../../../shared/utils/ui_helpers.dart';
 
 class TaskDetailDialog extends ConsumerStatefulWidget {
   final Task? task;
@@ -38,11 +36,10 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(proAccessProvider);
-    final reminderDecision = ref
+    final canUseReminders = ref
         .read(proAccessProvider.notifier)
-        .reminderDecision();
-    final canUseReminders = reminderDecision.allowed;
+        .reminderDecision()
+        .allowed;
 
     final projects = ref.watch(projectListProvider);
 
@@ -197,30 +194,12 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog> {
         if (_dueDate != null)
           SwitchListTile.adaptive(
             value: _remindAtDeadline,
-            title: Row(
-              children: [
-                const Flexible(child: Text('Remind at deadline')),
-                if (!canUseReminders) ...[
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.workspace_premium,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ],
-              ],
-            ),
+            title: const Text('Remind at deadline'),
             subtitle: const Text('Send a local notification on due time'),
             contentPadding: EdgeInsets.zero,
             onChanged: canUseReminders
                 ? (v) => setState(() => _remindAtDeadline = v)
-                : (_) {
-                    showWarningSnackBar(
-                      context,
-                      reminderDecision.message ?? 'Upgrade to ZENiT Pro.',
-                    );
-                    context.push('/upgrade');
-                  },
+                : null,
           ),
         if (_dueDate != null)
           TextButton.icon(

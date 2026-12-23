@@ -56,7 +56,11 @@ class _JournalInsightsSheetState extends ConsumerState<_JournalInsightsSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isPro = ref.watch(proAccessProvider).value ?? false;
+    ref.watch(proAccessProvider);
+    final isPro = ref
+        .read(proAccessProvider.notifier)
+        .journalInsightsDecision()
+        .allowed;
     final insights = JournalInsightsService.compute(
       entries: widget.entries,
       tasks: widget.tasks,

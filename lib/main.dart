@@ -292,7 +292,7 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
       final tasks = taskState.hasValue ? taskState.value! : <Task>[];
       final widgetGateAllowed = ref
           .read(proAccessProvider.notifier)
-          .ambientViewDecision()
+          .widgetsDecision()
           .allowed;
 
       await WidgetBridgeService.syncFromState(

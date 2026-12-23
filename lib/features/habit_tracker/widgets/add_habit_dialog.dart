@@ -35,11 +35,10 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(proAccessProvider);
-    final reminderDecision = ref
+    final canUseReminders = ref
         .read(proAccessProvider.notifier)
-        .reminderDecision();
-    final canUseReminders = reminderDecision.allowed;
+        .reminderDecision()
+        .allowed;
 
     return EditorSheet(
       submitLabel: 'Create',
@@ -108,30 +107,12 @@ class _AddHabitDialogState extends ConsumerState<AddHabitDialog> {
         const SizedBox(height: 16),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
-          title: Row(
-            children: [
-              const Flexible(child: Text('Enable reminder')),
-              if (!canUseReminders) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.workspace_premium,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ],
-          ),
+          title: const Text('Enable reminder'),
           subtitle: const Text('Schedule notifications for this habit'),
           value: _reminderEnabled,
           onChanged: canUseReminders
               ? (value) => setState(() => _reminderEnabled = value)
-              : (_) {
-                  showWarningSnackBar(
-                    context,
-                    reminderDecision.message ?? 'Upgrade to ZENiT Pro.',
-                  );
-                  context.push('/upgrade');
-                },
+              : null,
         ),
         if (_reminderEnabled) ...[
           const SizedBox(height: 8),
