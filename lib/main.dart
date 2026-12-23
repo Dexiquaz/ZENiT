@@ -11,7 +11,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/widget_bridge_service.dart';
 import 'core/theme/app_theme.dart';
-import 'features/settings/views/settings_view.dart';
 import 'core/providers/pro_access_provider.dart';
 import 'core/providers/settings_provider.dart';
 import 'shared/widgets/app_shell.dart';
@@ -127,10 +126,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/settings',
         builder: (context, state) => Scaffold(
           appBar: AppBar(
-            title: const Text('Settings'),
-            leading: BackButton(onPressed: () => context.pop()),
+            title: const Text('More'),
+            leading: BackButton(
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/');
+                }
+              },
+            ),
           ),
-          body: const SettingsView(),
+          body: const MoreView(),
         ),
       ),
       GoRoute(
@@ -251,6 +258,7 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
       lockNotifier.onAppBackgrounded();
     } else if (state == AppLifecycleState.resumed) {
       lockNotifier.onAppResumed();
+      unawaited(ref.read(zenTimerProvider.notifier).reconcileIfRunning());
     }
 
     if (!(Platform.isAndroid || Platform.isIOS)) {
@@ -310,7 +318,16 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
           title: 'ZENiT',
           theme: AppTheme.premiumLight,
           darkTheme: AppTheme.premiumDark,
-          themeMode: ThemeMode.dark,
+          themeMode: s.themeMode.themeMode,
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(
+                disableAnimations: media.disableAnimations || s.reducedMotion,
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           routerConfig: ref.watch(routerProvider),
         );
       },

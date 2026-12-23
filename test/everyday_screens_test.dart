@@ -77,8 +77,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Daily review'), findsNothing);
-    expect(find.text('Settings & backup'), findsOneWidget);
+    expect(find.text('Settings & backup'), findsNothing);
+    expect(find.text('Currency symbol'), findsNothing);
     expect(find.text('ZENiT Pro'), findsOneWidget);
+    expect(find.text('Preferences'), findsOneWidget);
+    expect(find.text('Data & privacy'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('About'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('About'), findsOneWidget);
   });
   for (final name in ['habit', 'task']) {
     testWidgets(

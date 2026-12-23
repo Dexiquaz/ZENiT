@@ -1,16 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/pro_access_provider.dart';
 import '../../../core/providers/settings_provider.dart';
-import '../../../shared/widgets/module_state_view.dart';
+import '../../../shared/utils/haptics_helper.dart';
+import '../../../shared/utils/ui_helpers.dart';
 import '../../todo/models/task_model.dart';
 import '../../todo/providers/todo_provider.dart';
 import '../models/focus_session.dart';
-import '../providers/focus_history_provider.dart';
 import '../providers/focus_stats_provider.dart';
 import '../providers/zen_mode_provider.dart';
+import '../widgets/focus_settings_sheet.dart';
+import 'focus_history_view.dart';
 import 'zen_ambient_view.dart';
 
 class ZenModeView extends ConsumerWidget {
@@ -18,696 +22,571 @@ class ZenModeView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final state = ref.watch(zenTimerProvider);
     final notifier = ref.read(zenTimerProvider.notifier);
-    final taskState = ref.watch(allTaskListProvider);
-    final linkedTaskStats = state.linkedTaskId == null
-        ? null
-        : ref.watch(taskFocusStatsProvider(state.linkedTaskId!));
-    final recentSessions = ref.watch(recentFocusSessionsProvider);
-    final settingsState = ref.watch(settingsProvider);
-    final proNotifier = ref.read(proAccessProvider.notifier);
-    final ambientGateDecision = proNotifier.ambientViewDecision();
-    final canUseAmbientView = ambientGateDecision.allowed;
-    final focusMinutes = state.focusDuration.inMinutes.clamp(1, 60).toInt();
-    final breakMinutes = state.breakDuration.inMinutes.clamp(1, 30).toInt();
+    final tasks = ref.watch(allTaskListProvider).value ?? const <Task>[];
+    final pendingTasks = tasks.where((t) => !t.completed).toList();
+    final todayStats = ref.watch(todayTotalFocusStatsProvider).value;
+    final settings = ref.watch(settingsProvider).value;
+    final canUseAmbientView = ref
+        .read(proAccessProvider.notifier)
+        .ambientViewDecision()
+        .allowed;
+    ref.watch(proAccessProvider);
+
+    final focusMinutes = state.focusDuration.inMinutes.clamp(1, 60);
+    final breakMinutes = state.breakDuration.inMinutes.clamp(1, 30);
+    final silentFocus = settings?.silentFocusNotifications ?? true;
+    final isBreak = state.phase == FocusSessionPhase.breakTime;
+    final ringColor = isBreak
+        ? theme.colorScheme.secondary
+        : theme.colorScheme.primary;
+    final statusLabel = state.isRunning
+        ? (isBreak ? 'Break active' : 'Focus active')
+        : (state.isIdle ? 'Ready' : '${state.phaseLabel} paused');
 
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 32),
-            Text(
-              'Focus',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 0,
-                fontWeight: FontWeight.w600,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final ringSize = math.min(
+            236.0,
+            math.max(176.0, constraints.maxWidth - 104),
+          );
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: math.max(0, constraints.maxHeight - 40),
               ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.timelapse,
-                          color: Theme.of(context).colorScheme.primary,
-                          size: 28,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          state.phaseLabel,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0,
-                              ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          state.timeLabel,
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(
-                                fontWeight: FontWeight.w500,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        minHeight: 10,
-                        value: state.progress,
-                        backgroundColor: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      state.isRunning
-                          ? '${state.phaseLabel} session is active'
-                          : state.isIdle
-                          ? 'Ready to start'
-                          : '${state.phaseLabel} session paused',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (state.hasLinkedTask) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.work_outline,
-                            size: 16,
-                            color: Theme.of(context).colorScheme.primary,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Top bar: History & shared Focus settings
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          state.isIdle ? 'Focus timer' : statusLabel,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              state.linkedTaskTitle ?? 'Linked task',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Focus history',
+                        icon: const Icon(Icons.history_outlined),
+                        onPressed: () => FocusHistoryView.open(context),
+                      ),
+                      IconButton(
+                        tooltip: 'Focus settings',
+                        icon: const Icon(Icons.tune_outlined),
+                        onPressed: () => showFocusSettingsSheet(context),
                       ),
                     ],
-                    const SizedBox(height: 6),
-                    Text(
-                      '${state.completedFocusSessions} focus cycles completed',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Thin circular progress ring + stable-width timer digits
+                  Center(
+                    child: Semantics(
+                      label: '${state.phaseLabel} timer ${state.timeLabel}',
+                      child: SizedBox(
+                        width: ringSize,
+                        height: ringSize,
+                        child: CustomPaint(
+                          painter: _ProgressRingPainter(
+                            progress: state.progress,
+                            trackColor: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.08,
+                            ),
+                            progressColor: ringColor,
+                            strokeWidth: 6,
+                          ),
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  state.phaseLabel,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: ringColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  state.timeLabel,
+                                  style: theme.textTheme.displayMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                if (!state.isIdle) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '${state.completedFocusSessions} ${state.completedFocusSessions == 1 ? 'cycle' : 'cycles'}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Linked task',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 0,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: taskState.when(
-                  data: (tasks) {
-                    final pendingTasks = tasks
-                        .where((task) => !task.completed)
-                        .toList();
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          state.hasLinkedTask
-                              ? (state.linkedTaskTitle ?? 'Linked task')
-                              : 'No task selected',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          state.isRunning
-                              ? 'Task is locked while the timer is running.'
-                              : 'Link a task for tracked work, or use Quick Focus anytime.',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            if (state.hasLinkedTask)
-                              FilledButton.icon(
-                                onPressed: () async {
-                                  final tasks =
-                                      ref.read(allTaskListProvider).value ?? [];
-                                  final linkedTask = tasks
-                                      .where((t) => t.id == state.linkedTaskId)
-                                      .firstOrNull;
-                                  if (linkedTask != null) {
-                                    await ref
-                                        .read(taskListProvider.notifier)
-                                        .toggleTask(linkedTask);
-                                    await notifier.clearLinkedTask();
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Task "${linkedTask.title}" marked completed!',
-                                          ),
-                                          duration: const Duration(seconds: 2),
-                                        ),
-                                      );
-                                    }
-                                  } else if (state.linkedTaskId != null) {
-                                    await notifier.clearLinkedTask();
-                                  }
-                                },
-                                icon: const Icon(Icons.check_circle_outline),
-                                label: const Text('Complete task'),
-                              ),
-                            OutlinedButton.icon(
-                              onPressed: state.isRunning || pendingTasks.isEmpty
-                                  ? null
-                                  : () => _showTaskPicker(
-                                      context,
-                                      pendingTasks,
-                                      state.linkedTaskId,
-                                      notifier,
-                                    ),
-                              icon: const Icon(Icons.playlist_add_check),
-                              label: const Text('Select task'),
-                            ),
-                            if (state.hasLinkedTask)
-                              OutlinedButton.icon(
-                                onPressed: state.isRunning
-                                    ? null
-                                    : () => notifier.clearLinkedTask(),
-                                icon: const Icon(Icons.close),
-                                label: const Text('Clear'),
-                              ),
-                          ],
-                        ),
-                        if (pendingTasks.isEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            'No pending tasks available. Add a task first.',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ],
-                    );
-                  },
-                  loading: () => const _LinkedTaskSkeleton(),
-                  error: (_, __) => ModuleErrorState(
-                    title: 'Could not load tasks',
-                    subtitle: 'Please try refreshing task data.',
-                    onRetry: () => ref.invalidate(allTaskListProvider),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                if (state.isRunning)
-                  FilledButton.icon(
-                    onPressed: () => notifier.pause(),
-                    icon: const Icon(Icons.pause),
-                    label: const Text('Pause'),
-                  )
-                else if (!state.isIdle)
-                  FilledButton.icon(
-                    onPressed: () => notifier.resume(),
-                    icon: const Icon(Icons.play_circle),
-                    label: const Text('Resume'),
-                  )
-                else ...[
-                  if (state.linkedTaskId == null)
-                    FilledButton.icon(
-                      onPressed: () => _startQuickFocus(context, notifier),
-                      icon: const Icon(Icons.flash_on),
-                      label: const Text('Quick focus'),
-                    )
-                  else ...[
-                    FilledButton.icon(
-                      onPressed: () => _startLinkedFocus(context, notifier),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('Start with task'),
+
+                  const SizedBox(height: 24),
+
+                  // Linked task selector (compact) or active linked task chip
+                  _TaskSelectorCard(
+                    state: state,
+                    pendingTasks: pendingTasks,
+                    onPickTask: () => _showTaskPicker(
+                      context,
+                      ref,
+                      pendingTasks,
+                      state.linkedTaskId,
+                      notifier,
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () => _startQuickFocus(context, notifier),
-                      icon: const Icon(Icons.flash_on),
-                      label: const Text('Quick focus'),
+                    onClearTask: () => notifier.clearLinkedTask(),
+                    onCompleteTask: () =>
+                        _completeLinkedTask(context, ref, state, notifier),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // Idle state controls vs active state controls
+                  if (state.isIdle) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ActionChip(
+                            avatar: const Icon(Icons.schedule_outlined, size: 18),
+                            label: Text(
+                              '$focusMinutes min / $breakMinutes min',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: () => showFocusSettingsSheet(context),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        FilterChip(
+                          avatar: Icon(
+                            silentFocus
+                                ? Icons.notifications_off_outlined
+                                : Icons.notifications_outlined,
+                            size: 16,
+                          ),
+                          label: const Text('Silent Focus'),
+                          selected: silentFocus,
+                          showCheckmark: false,
+                          onSelected: (value) async {
+                            ZenitHaptics.selection(ref);
+                            await ref
+                                .read(settingsProvider.notifier)
+                                .setSilentFocusNotifications(value);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () =>
+                            _startFocus(context, ref, state, notifier),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Start focus'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _DailyFocusSummary(
+                      todayMinutes: todayStats?.todayMinutes ?? 0,
+                      weekCycles: todayStats?.weekCycles ?? 0,
+                      canUseAmbientView: canUseAmbientView,
+                      onAmbientTap: () => _openAmbientOrUpgrade(
+                        context,
+                        canUseAmbientView,
+                      ),
+                    ),
+                  ] else ...[
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        if (state.isRunning)
+                          FilledButton.icon(
+                            onPressed: () async {
+                              ZenitHaptics.lightImpact(ref);
+                              await notifier.pause();
+                            },
+                            icon: const Icon(Icons.pause_rounded),
+                            label: const Text('Pause'),
+                          )
+                        else
+                          FilledButton.icon(
+                            onPressed: () async {
+                              ZenitHaptics.lightImpact(ref);
+                              await notifier.resume();
+                            },
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: const Text('Resume'),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            ZenitHaptics.selection(ref);
+                            await notifier.skipPhase();
+                          },
+                          icon: const Icon(Icons.skip_next_rounded),
+                          label: Text(isBreak ? 'Skip break' : 'Skip'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              _confirmEndSession(context, ref, notifier),
+                          icon: const Icon(Icons.stop_circle_outlined),
+                          label: const Text('End'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () => _openAmbientOrUpgrade(
+                          context,
+                          canUseAmbientView,
+                        ),
+                        icon: Icon(
+                          canUseAmbientView
+                              ? Icons.fullscreen_rounded
+                              : Icons.workspace_premium_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          canUseAmbientView
+                              ? 'Ambient View'
+                              : 'Ambient View · Pro',
+                        ),
+                      ),
                     ),
                   ],
                 ],
-                if (state.hasStarted)
-                  OutlinedButton.icon(
-                    onPressed: notifier.reset,
-                    icon: const Icon(Icons.restart_alt),
-                    label: const Text('Reset'),
-                  ),
-                if (state.isRunning || state.hasStarted)
-                  OutlinedButton.icon(
-                    onPressed: notifier.skipPhase,
-                    icon: const Icon(Icons.skip_next),
-                    label: const Text('Skip'),
-                  ),
-                if (state.activeSessionId != null)
-                  OutlinedButton.icon(
-                    onPressed: canUseAmbientView
-                        ? () => openZenAmbientView(context)
-                        : () => context.push('/upgrade'),
-                    icon: Icon(
-                      canUseAmbientView ? Icons.flip : Icons.workspace_premium,
-                    ),
-                    label: Text(
-                      canUseAmbientView ? 'Ambient view' : 'Ambient view (Pro)',
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: settingsState.when(
-                data: (settings) => SwitchListTile.adaptive(
-                  value: settings.silentFocusNotifications,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setSilentFocusNotifications(value),
-                  title: const Text('Silent focus'),
-                  subtitle: const Text(
-                    'Suppress ZENiT reminders while a focus session is active.',
-                  ),
-                ),
-                loading: () => const ListTile(
-                  title: Text('Silent focus'),
-                  subtitle: Text('Loading preference...'),
-                ),
-                error: (_, __) => const ListTile(
-                  title: Text('Silent focus'),
-                  subtitle: Text('Preference unavailable right now.'),
-                ),
               ),
             ),
-            const SizedBox(height: 24),
-            Text(
-              'Recent sessions',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 0,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: recentSessions.when(
-                  data: (sessions) {
-                    if (sessions.isEmpty) {
-                      return Text(
-                        'No focus sessions yet. Start one to build momentum.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      );
-                    }
-
-                    return Column(
-                      children: sessions
-                          .map(
-                            (session) => ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              dense: true,
-                              leading: Icon(
-                                Icons.history,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              title: Text(
-                                session.taskTitleSnapshot?.isNotEmpty == true
-                                    ? session.taskTitleSnapshot!
-                                    : 'Quick Focus',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                '${_formatSessionDate(session.startedAt)} • ${_sessionMinutesLabel(session)} • ${session.completedFocusSessions} cycles • ${_statusLabel(session.status)}',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                              ),
-                            ),
-                          )
-                          .toList(growable: false),
-                    );
-                  },
-                  loading: () => const _SessionHistorySkeleton(),
-                  error: (_, __) => ModuleErrorState(
-                    title: 'Could not load session history',
-                    subtitle: 'Please try again.',
-                    onRetry: () => ref.invalidate(recentFocusSessionsProvider),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            Text(
-              'Session timing',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 0,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Focus duration',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Slider(
-                            value: focusMinutes.toDouble(),
-                            min: 1,
-                            max: 60,
-                            divisions: 59,
-                            label: '$focusMinutes min',
-                            onChanged: state.isRunning
-                                ? null
-                                : (value) => notifier.updateFocusDuration(
-                                    value.toInt(),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 50,
-                          child: Text(
-                            '$focusMinutes min',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Break duration',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Slider(
-                            value: breakMinutes.toDouble(),
-                            min: 1,
-                            max: 30,
-                            divisions: 29,
-                            label: '$breakMinutes min',
-                            onChanged: state.isRunning
-                                ? null
-                                : (value) => notifier.updateBreakDuration(
-                                    value.toInt(),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 50,
-                          child: Text(
-                            '$breakMinutes min',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (linkedTaskStats != null) ...[
-              const SizedBox(height: 4),
-              linkedTaskStats.when(
-                data: (stats) => Text(
-                  'Today: ${stats.todayMinutes} min • This week: ${stats.weekCycles} cycles',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                loading: () => const ModuleInlineLoadingState(
-                  label: 'Loading focus stats',
-                ),
-                error: (_, __) => const ModuleInlineErrorState(
-                  label: 'Focus stats unavailable',
-                ),
-              ),
-            ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Future<void> _startLinkedFocus(
+  Future<void> _startFocus(
     BuildContext context,
+    WidgetRef ref,
+    ZenTimerState state,
     ZenTimerNotifier notifier,
   ) async {
-    final result = await notifier.startLinkedFocus();
+    ZenitHaptics.lightImpact(ref);
+    final result = state.linkedTaskId != null
+        ? await notifier.startLinkedFocus()
+        : await notifier.startQuickFocus();
     if (!context.mounted) return;
-
     switch (result) {
       case FocusStartResult.started:
-        await openZenAmbientView(context);
         return;
       case FocusStartResult.missingLinkedTask:
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Select a task to begin linked focus.')),
-        );
+        showWarningSnackBar(context, 'Select a task to link, or start again.');
       case FocusStartResult.linkedTaskUnavailable:
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Linked task is no longer available. Select another.',
-            ),
-          ),
+        showWarningSnackBar(
+          context,
+          'Linked task is no longer available. Starting without a task.',
         );
     }
   }
 
-  Future<void> _startQuickFocus(
+  Future<void> _confirmEndSession(
     BuildContext context,
+    WidgetRef ref,
     ZenTimerNotifier notifier,
   ) async {
-    final result = await notifier.startQuickFocus();
-    if (!context.mounted) {
-      return;
-    }
-
-    if (result == FocusStartResult.started) {
-      await openZenAmbientView(context);
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Unable to start quick focus right now.')),
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('End focus session?'),
+        content: const Text(
+          'Your completed cycles stay in history. The current unfinished cycle will stop.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Keep going'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialog).colorScheme.error,
+              foregroundColor: Theme.of(dialog).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('End session'),
+          ),
+        ],
+      ),
     );
+    if (confirmed == true) {
+      ZenitHaptics.lightImpact(ref);
+      await notifier.reset();
+    }
+  }
+
+  Future<void> _completeLinkedTask(
+    BuildContext context,
+    WidgetRef ref,
+    ZenTimerState state,
+    ZenTimerNotifier notifier,
+  ) async {
+    final tasks = ref.read(allTaskListProvider).value ?? const <Task>[];
+    final linkedTask = tasks
+        .where((t) => t.id == state.linkedTaskId)
+        .firstOrNull;
+    if (linkedTask != null) {
+      await ref.read(taskListProvider.notifier).toggleTask(linkedTask);
+      await notifier.clearLinkedTask();
+      if (context.mounted) {
+        showSuccessSnackBar(context, 'Completed “${linkedTask.title}”.');
+      }
+    } else if (state.linkedTaskId != null) {
+      await notifier.clearLinkedTask();
+    }
+  }
+
+  void _openAmbientOrUpgrade(BuildContext context, bool canUseAmbientView) {
+    if (canUseAmbientView) {
+      openZenAmbientView(context);
+    } else {
+      context.push('/upgrade');
+    }
   }
 
   Future<void> _showTaskPicker(
     BuildContext context,
+    WidgetRef ref,
     List<Task> tasks,
     int? selectedTaskId,
     ZenTimerNotifier notifier,
   ) async {
-    final selectedTask = await showModalBottomSheet<Task>(
+    final selected = await showModalBottomSheet<Task>(
       context: context,
       showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView.separated(
-            shrinkWrap: true,
-            itemCount: tasks.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final task = tasks[index];
-              return ListTile(
-                leading: Icon(
-                  task.id == selectedTaskId
-                      ? Icons.check_circle
-                      : Icons.circle_outlined,
-                ),
-                title: Text(task.title),
-                subtitle: task.dueDate != null
-                    ? Text(
-                        'Due ${task.dueDate!.year}.${task.dueDate!.month.toString().padLeft(2, '0')}.${task.dueDate!.day.toString().padLeft(2, '0')}',
-                      )
-                    : null,
-                onTap: () => Navigator.of(sheetContext).pop(task),
-              );
-            },
-          ),
-        );
-      },
+      useSafeArea: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: tasks.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No pending tasks available right now.'),
+              )
+            : ListView.separated(
+                shrinkWrap: true,
+                itemCount: tasks.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, index) {
+                  final task = tasks[index];
+                  return ListTile(
+                    leading: Icon(
+                      task.id == selectedTaskId
+                          ? Icons.check_circle
+                          : Icons.circle_outlined,
+                    ),
+                    title: Text(
+                      task.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => Navigator.pop(sheet, task),
+                  );
+                },
+              ),
+      ),
     );
-
-    if (selectedTask != null) {
+    if (selected != null) {
+      ZenitHaptics.selection(ref);
       await notifier.setLinkedTask(
-        taskId: selectedTask.id,
-        taskTitle: selectedTask.title,
+        taskId: selected.id,
+        taskTitle: selected.title,
+      );
+    }
+  }
+}
+
+class _ProgressRingPainter extends CustomPainter {
+  final double progress;
+  final Color trackColor;
+  final Color progressColor;
+  final double strokeWidth;
+
+  const _ProgressRingPainter({
+    required this.progress,
+    required this.trackColor,
+    required this.progressColor,
+    required this.strokeWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    final progressPaint = Paint()
+      ..color = progressColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawCircle(center, radius, trackPaint);
+    final sweep = 2 * math.pi * progress.clamp(0.0, 1.0);
+    if (sweep > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -math.pi / 2,
+        sweep,
+        false,
+        progressPaint,
       );
     }
   }
 
-  String _statusLabel(FocusSessionStatus status) {
-    switch (status) {
-      case FocusSessionStatus.running:
-        return 'running';
-      case FocusSessionStatus.paused:
-        return 'paused';
-      case FocusSessionStatus.completed:
-        return 'completed';
-      case FocusSessionStatus.cancelled:
-        return 'cancelled';
-    }
-  }
-
-  String _sessionMinutesLabel(FocusSession session) {
-    final minutes =
-        (session.focusDuration.inSeconds * session.completedFocusSessions) ~/
-        60;
-    return '$minutes min';
-  }
-
-  String _formatSessionDate(DateTime timestamp) {
-    final year = timestamp.year.toString();
-    final month = timestamp.month.toString().padLeft(2, '0');
-    final day = timestamp.day.toString().padLeft(2, '0');
-    final hour = timestamp.hour.toString().padLeft(2, '0');
-    final minute = timestamp.minute.toString().padLeft(2, '0');
-    return '$year.$month.$day $hour:$minute';
+  @override
+  bool shouldRepaint(covariant _ProgressRingPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.progressColor != progressColor ||
+        oldDelegate.trackColor != trackColor;
   }
 }
 
-class _LinkedTaskSkeleton extends StatelessWidget {
-  const _LinkedTaskSkeleton();
+class _TaskSelectorCard extends StatelessWidget {
+  final ZenTimerState state;
+  final List<Task> pendingTasks;
+  final VoidCallback onPickTask;
+  final VoidCallback onClearTask;
+  final VoidCallback onCompleteTask;
+
+  const _TaskSelectorCard({
+    required this.state,
+    required this.pendingTasks,
+    required this.onPickTask,
+    required this.onClearTask,
+    required this.onCompleteTask,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
-        ModuleSkeletonBlock(height: 16, radius: 8),
-        SizedBox(height: 10),
-        ModuleSkeletonBlock(width: 250, height: 12, radius: 6),
-        SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: ModuleSkeletonBlock(height: 36, radius: 18)),
-            SizedBox(width: 10),
-            Expanded(child: ModuleSkeletonBlock(height: 36, radius: 18)),
-          ],
+    final theme = Theme.of(context);
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          state.hasLinkedTask ? Icons.task_alt_outlined : Icons.add_task,
+          color: theme.colorScheme.primary,
         ),
-      ],
+        title: Text(
+          state.hasLinkedTask
+              ? (state.linkedTaskTitle ?? 'Linked task')
+              : 'Link a task (optional)',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        subtitle: state.hasLinkedTask
+            ? (state.isRunning
+                  ? const Text('Tap check to finish task')
+                  : const Text('Tap to switch task'))
+            : Text(
+                pendingTasks.isEmpty
+                    ? 'Start a quick focus session anytime'
+                    : 'Track focus minutes against a task',
+              ),
+        onTap: state.isRunning ? null : onPickTask,
+        trailing: state.hasLinkedTask
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!state.isIdle)
+                    IconButton(
+                      tooltip: 'Complete task',
+                      icon: const Icon(Icons.check_circle_outline),
+                      onPressed: onCompleteTask,
+                    ),
+                  if (!state.isRunning)
+                    IconButton(
+                      tooltip: 'Clear linked task',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: onClearTask,
+                    ),
+                ],
+              )
+            : const Icon(Icons.chevron_right, size: 20),
+      ),
     );
   }
 }
 
-class _SessionHistorySkeleton extends StatelessWidget {
-  const _SessionHistorySkeleton();
+class _DailyFocusSummary extends StatelessWidget {
+  final int todayMinutes;
+  final int weekCycles;
+  final bool canUseAmbientView;
+  final VoidCallback onAmbientTap;
+
+  const _DailyFocusSummary({
+    required this.todayMinutes,
+    required this.weekCycles,
+    required this.canUseAmbientView,
+    required this.onAmbientTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: const [
-        _SessionHistorySkeletonTile(),
-        _SessionHistorySkeletonTile(),
-        _SessionHistorySkeletonTile(),
-      ],
-    );
-  }
-}
-
-class _SessionHistorySkeletonTile extends StatelessWidget {
-  const _SessionHistorySkeletonTile();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: const [
-          ModuleSkeletonBlock(width: 22, height: 22, radius: 11),
-          SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ModuleSkeletonBlock(height: 12, radius: 6),
-                SizedBox(height: 8),
-                ModuleSkeletonBlock(width: 220, height: 10, radius: 5),
-              ],
+    final theme = Theme.of(context);
+    final h = todayMinutes ~/ 60;
+    final m = todayMinutes % 60;
+    final todayLabel = h > 0 ? '${h}h ${m}m' : '${m}m';
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Today: $todayLabel · $weekCycles ${weekCycles == 1 ? 'cycle' : 'cycles'} this week',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-        ],
-      ),
+        ),
+        TextButton.icon(
+          onPressed: onAmbientTap,
+          icon: Icon(
+            canUseAmbientView
+                ? Icons.fullscreen_rounded
+                : Icons.workspace_premium_outlined,
+            size: 16,
+          ),
+          label: Text(canUseAmbientView ? 'Ambient' : 'Ambient · Pro'),
+        ),
+      ],
     );
   }
 }
