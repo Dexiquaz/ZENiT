@@ -80,18 +80,18 @@
 
 **MANDATORY for EVERY AI agent (Codex, Antigravity, or any other coding assistant):**
 
-1. **Read first:** At the start of every session, read this `AGENTS.md` file (and `ZENIT_IMPLEMENTATION_PLAN.md` when working on planned update scope) **before** planning or editing code.
+1. **Read first:** At the start of every session, read this `AGENTS.md` file and, when available, the local-only `ZENIT_IMPLEMENTATION_PLAN.md` for planned update scope before planning or editing code. Keep the plan out of Git.
 2. **Update after every change:** After completing any feature, bug fix, migration, refactor, or major file change, **automatically update Section 4 ("Current Progress & Next Steps")** of this file before ending your turn. Record:
    - What was completed and verified (with `flutter analyze` / `flutter test` results)
    - Any modified/untracked files or uncommitted work left in the working tree
    - Any known issues, failures, warnings, or device-only checks still pending
    - The exact immediate next task so the next agent can resume immediately without re-discovery.
-3. **Truthfulness:** Only mark items complete in `AGENTS.md` or `ZENIT_IMPLEMENTATION_PLAN.md` once actually verified by static analysis, tests, or inspection.
+3. **Truthfulness:** Only mark items complete in `AGENTS.md` or the local-only `ZENIT_IMPLEMENTATION_PLAN.md` once actually verified by static analysis, tests, or inspection.
 
 ## 4. Current Progress & Next Steps
 
-- **Branch / Baseline:** `Test/Dev` (synced with `origin/Test/Dev`) at commit `65e0fbe` (`Complete Phase 4 Journal, Daily Review, and biometric lock`).
-- **Source of truth plan:** [ZENIT_IMPLEMENTATION_PLAN.md](ZENIT_IMPLEMENTATION_PLAN.md) (approved scope through Point 14).
+- **Branch / Baseline:** `Test/Dev`; Phase 6 implementation baseline is commit `922c22b` (`Complete Phase 6 monetization`).
+- **Local source of truth:** `ZENIT_IMPLEMENTATION_PLAN.md` remains the source of truth for approved scope and the release checklist, but is intentionally kept local and excluded from Git.
 - **Completed (Phases 1–3 on `Test/Dev`):**
   - **Phase 1 — Foundations:**
     - Audited persistence (SQLCipher schema 9), history gaps (no task completion timestamp, no habit schedule change log, no journal draft/reflection identity), backups (JSON 1.0–1.2), navigation, and entitlement gates.
@@ -105,7 +105,7 @@
     - Removed Efficiency metric from Habits header (retained Completed today).
     - Migrated all four editors (`add_habit_dialog.dart`, `edit_habit_sheet.dart`, `task_detail_dialog.dart`) to `EditorSheet` with keyboard-safe footers, scrollable body, and stacked deadline/reminder controls for narrow viewports.
     - Updated `test/dashboard_view_test.dart` and added `test/everyday_screens_test.dart`.
-    - Per `ZENIT_IMPLEMENTATION_PLAN.md`, previous Codex session reported 29/29 tests passing and 0 analyzer issues (mock notification initialization warning remains in test env).
+    - Previous session reported 29/29 tests passing and 0 analyzer issues (mock notification initialization warning remains in test env).
   - **Phase 3 — Data and privacy (completed in current Antigravity session):**
     - Bumped `DatabaseHelper.schemaVersion` `9` → `10` with additive, idempotent migrations guarded by `_addColumnIfMissing` (checks `columns.isEmpty || columns.any(...)` so partial legacy schemas such as v5 journal-only tests also upgrade safely) without fabricating historical values:
       - `tasks.completed_at TEXT` (recorded/cleared in `TaskNotifier.toggleTask` and `TaskNotifier.updateTask` only on active↔completed transitions; stays `NULL` for legacy completed tasks).
@@ -155,17 +155,21 @@
     - Updated `test/pro_catalog_test.dart` (single-plan filtering) and `test/pro_access_test.dart` (15/5 limits, free reminders, centralized gates, full ownership state transitions), and added `test/phase_six_monetization_test.dart` (free reminder toggles, `MoreView` membership states, `ProView` single-plan disclosures on 340×720 / 1.3x text, subscriber view, expired/pending/offline states).
     - **Verified with `D:\flutter-3.38.9-zenit\bin\flutter.bat`:** `dart format` applied; `analyze --no-pub` → `No issues found!`; `dart-mcp-server` `analyze_files` → `No errors`; `test --no-pub` (with `NO_PROXY=127.0.0.1,localhost`) → **63/63 tests passed**.
 - **Working Tree State:**
-  - Phase 6 implementation is present in the working tree but not committed or pushed in this session; `git status` reports modified Phase 6 sources/tests plus the untracked legal-copy utility and Phase 6 test file.
+  - Phase 6 implementation was committed as `922c22b` (`Complete Phase 6 monetization`) and pushed to `origin/Test/Dev`.
+  - The private planning/QA files listed in the root `.gitignore` are removed from Git tracking; local copies remain ignored. SQLite sidecars and unencrypted `zenit_export_*.json` backups are also ignored. No application source files are modified.
   - A debug APK was built at `build/app/outputs/flutter-apk/app-debug.apk` and installed on the local `Pixel_5` Android 13 emulator.
   - Root also contains gitignored local Java crash logs (`hs_err_pid*.log`, `replay_pid*.log`); do not commit those.
 - **Known Issues / Pending Checks:**
   - Existing mock `NotificationService` `LateInitializationError` warning appears in test logs (non-fatal; handled by `try/catch` in `NotificationService.initialize`).
   - `flutter` on global PATH is 3.35.6 (Dart 3.9.2); always use `D:\flutter-3.38.9-zenit\bin\flutter.bat` here.
-  - Verified in this session: `flutter analyze --no-pub` -> `No issues found!`; full `flutter test --no-pub` -> **63/63 tests passed**. Emulator smoke-test verified the current APK at the Dashboard, unified More hub, offline membership card, and Appearance sheet; the old installed build was replaced and re-launched before verification.
+  - Current-session verification: `flutter analyze --no-pub` -> `No issues found!`; full `flutter test --no-pub` -> **63/63 tests passed**. Emulator smoke-test verified the current APK at the Dashboard, unified More hub, offline membership card, and Appearance sheet; the old installed build was replaced and re-launched before verification.
   - A signed release App Bundle was successfully built at `build/app/outputs/bundle/release/app-release.aab` (54.2 MB) with the release signing configuration. It still has the current `1.3.0+6` version metadata, so it does not satisfy the release checklist's requirement for an unused version code.
-  - Physical device & Play release checks still pending (see `ZENIT_IMPLEMENTATION_PLAN.md` Release checklist): Build 6 on-device upgrade, `local_auth` biometric/PIN prompt, Android `openNotificationSettings` & `openSubscriptionManagement` intents, keyboard heights/TalkBack/reduced motion, offline/midnight/Doze timers/widget resizing, Play license-tester purchase/cancel/expiry/refund/resubscribe flows, signed AAB build & Play pre-launch review.
+  - Physical device & Play release checks still pending: Build 6 on-device upgrade, `local_auth` biometric/PIN prompt, Android `openNotificationSettings` & `openSubscriptionManagement` intents, keyboard heights/TalkBack/reduced motion, offline/midnight/Doze timers/widget resizing, Play license-tester purchase/cancel/expiry/refund/resubscribe flows, signed AAB build & Play pre-launch review.
+  - No physical device is currently available; the local mobile-device service failed to start during the resume attempt. Physical-device and Play license-tester checks remain pending.
+  - Dependency audit (`flutter pub outdated`): 51 dependencies are locked to older versions, 21 direct/transitive constraints have newer resolvable versions, and `flutter_secure_storage_macos` plus `js` are discontinued transitives. Stage compatibility-sensitive upgrades separately; `sqlite3_flutter_libs` reports its latest compatible line as EOL.
+  - Project-refactor review is awaiting user selection; no refactor code has been changed.
   - Context7 MCP is not yet installed/configured; install via Marketplace card before package doc lookups.
 - **Immediate Next Steps:**
-  1. Complete remaining physical-device and Google Play license-tester items in `ZENIT_IMPLEMENTATION_PLAN.md` Release checklist.
-  2. Build and verify a signed AAB with an unused version code, then complete Play pre-launch review before production rollout.
+  1. Consult the local `ZENIT_IMPLEMENTATION_PLAN.md` before planned-scope changes; keep it untracked and excluded from Git.
+  2. On a Play-enabled physical Android phone with a configured license-tester account, complete the outstanding release checks, then increment the app build number to an unused Play version code and rebuild/verify the signed AAB.
 
