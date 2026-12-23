@@ -22,6 +22,32 @@ class DataImportResult {
   });
 }
 
+class BackupPreview {
+  final bool isValid;
+  final String? errorMessage;
+  final String? version;
+  final DateTime? exportedAt;
+  final int projectsCount;
+  final int habitsCount;
+  final int tasksCount;
+  final int journalEntriesCount;
+  final int journalDraftsCount;
+  final int focusSessionsCount;
+
+  const BackupPreview({
+    required this.isValid,
+    this.errorMessage,
+    this.version,
+    this.exportedAt,
+    this.projectsCount = 0,
+    this.habitsCount = 0,
+    this.tasksCount = 0,
+    this.journalEntriesCount = 0,
+    this.journalDraftsCount = 0,
+    this.focusSessionsCount = 0,
+  });
+}
+
 /// Service for exporting and importing all user data.
 class DataExportService {
   static final DataExportService _instance = DataExportService._internal();
@@ -239,6 +265,48 @@ class DataExportService {
     } catch (e) {
       debugPrint('CSV export error: $e');
       return null;
+    }
+  }
+
+  /// Validates a JSON backup file without modifying the database and returns
+  /// metadata and record counts for user confirmation before restore.
+  Future<BackupPreview> inspectJsonBackup(String filePath) async {
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        return const BackupPreview(
+          isValid: false,
+          errorMessage: 'Selected backup file was not found.',
+        );
+      }
+      final decoded = jsonDecode(await file.readAsString());
+      final backup = _parseBackup(decoded);
+      final header = decoded as Map<String, dynamic>;
+      final exportedAtRaw = header['exportedAt']?.toString();
+      return BackupPreview(
+        isValid: true,
+        version: header['version']?.toString(),
+        exportedAt: exportedAtRaw == null
+            ? null
+            : DateTime.tryParse(exportedAtRaw),
+        projectsCount: backup.projects.length,
+        habitsCount: backup.habits.length,
+        tasksCount: backup.tasks.length,
+        journalEntriesCount: backup.journalEntries.length,
+        journalDraftsCount: backup.journalDrafts.length,
+        focusSessionsCount: backup.focusSessions.length,
+      );
+    } on FormatException {
+      return const BackupPreview(
+        isValid: false,
+        errorMessage:
+            'Backup is invalid or unsupported. Existing data was not changed.',
+      );
+    } catch (_) {
+      return const BackupPreview(
+        isValid: false,
+        errorMessage: 'Could not read the selected backup file.',
+      );
     }
   }
 

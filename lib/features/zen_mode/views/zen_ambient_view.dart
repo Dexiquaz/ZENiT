@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../core/providers/settings_provider.dart';
 import '../providers/zen_mode_provider.dart';
 
 Future<void> openZenAmbientView(BuildContext context) {
@@ -166,6 +167,14 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
     Future<void> closeAmbient() => _requestCloseAmbient();
 
     final drift = _currentDriftOffset(state);
+    final reducedMotion =
+        ref.watch(settingsProvider).value?.reducedMotion ?? false;
+    final motionDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 700);
+    final controlsDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     return PopScope(
       canPop: true,
@@ -182,7 +191,7 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
               children: [
                 Center(
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 700),
+                    duration: motionDuration,
                     curve: Curves.easeInOut,
                     transform: Matrix4.translationValues(drift.dx, drift.dy, 0),
                     child: Column(
@@ -292,7 +301,7 @@ class _ZenAmbientViewState extends ConsumerState<ZenAmbientView> {
                   bottom: 20,
                   child: AnimatedOpacity(
                     opacity: _controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 180),
+                    duration: controlsDuration,
                     child: IgnorePointer(
                       ignoring: !_controlsVisible,
                       child: Container(

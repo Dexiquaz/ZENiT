@@ -372,6 +372,13 @@ class ZenTimerNotifier extends Notifier<ZenTimerState> {
     }
   }
 
+  /// Re-syncs an active running timer after returning from background/lock.
+  Future<void> reconcileIfRunning() async {
+    if (!state.isRunning || state.activeSessionId == null) return;
+    _stopTicker();
+    await _hydratePersistedSession();
+  }
+
   bool _resolveSilentFocusSetting(UserSettings? settings) {
     if (settings != null) {
       return settings.silentFocusNotifications;

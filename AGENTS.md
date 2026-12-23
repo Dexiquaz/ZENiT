@@ -37,7 +37,7 @@
   │   │   └── widget_bridge_service.dart         # Home widget snapshot sync
   │   ├── theme/
   │   │   ├── app_colors.dart
-  │   │   └── app_theme.dart                     # premiumLight & premiumDark (note: main.dart currently sets ThemeMode.dark; UserSettings.themeMode ready to wire)
+  │   │   └── app_theme.dart                     # premiumLight & premiumDark (themeMode & reducedMotion wired in main.dart)
   │   └── utils/
   │       ├── database_helper.dart               # SQLCipher schema v10, migrations, CRUD, resetUserData
   │       ├── provider_helpers.dart              # invalidateAllProviders
@@ -58,7 +58,7 @@
                              module_bottom_action.dart, module_state_view.dart,
                              preference_row.dart, zenit_app_bar.dart)
   ```
-- **Tests (`test/`):** `build6_upgrade_test.dart`, `dashboard_view_test.dart`, `database_recovery_test.dart`, `data_restore_test.dart`, `everyday_screens_test.dart`, `journal_migration_test.dart`, `offline_theme_test.dart`, `phase_four_journal_review_test.dart`, `phase_one_widgets_test.dart`, `phase_three_data_test.dart`, `pro_access_test.dart`, `pro_catalog_test.dart`, `widget_bridge_service_test.dart`, `widget_test.dart`, and fixture `test/fixtures/build6_v9.sql`.
+- **Tests (`test/`):** `build6_upgrade_test.dart`, `dashboard_view_test.dart`, `database_recovery_test.dart`, `data_restore_test.dart`, `everyday_screens_test.dart`, `journal_migration_test.dart`, `offline_theme_test.dart`, `phase_five_focus_more_test.dart`, `phase_four_journal_review_test.dart`, `phase_one_widgets_test.dart`, `phase_three_data_test.dart`, `pro_access_test.dart`, `pro_catalog_test.dart`, `widget_bridge_service_test.dart`, `widget_test.dart`, and fixture `test/fixtures/build6_v9.sql`.
 - **Android Widgets:** Native Kotlin widget providers under `android/app/src/main/kotlin/.../zenit/app/widgets/` (`ZenitFocusWidgetProvider.kt`, `ZenitTasksWidgetProvider.kt`).
 
 ## 2. Coding & Verification Rules
@@ -90,7 +90,7 @@
 
 ## 4. Current Progress & Next Steps
 
-- **Branch / Baseline:** `Test/Dev` (synced with `origin/Test/Dev`) at commit `2298c4f` (`Complete Phases 1-3 foundations, everyday screens, and schema v10 data layer`).
+- **Branch / Baseline:** `Test/Dev` (synced with `origin/Test/Dev`) at commit `65e0fbe` (`Complete Phase 4 Journal, Daily Review, and biometric lock`).
 - **Source of truth plan:** [ZENIT_IMPLEMENTATION_PLAN.md](ZENIT_IMPLEMENTATION_PLAN.md) (approved scope through Point 14).
 - **Completed (Phases 1–3 on `Test/Dev`):**
   - **Phase 1 — Foundations:**
@@ -131,19 +131,30 @@
     - Guarded JSON backup export in `lib/features/settings/views/settings_view.dart` so locked journal entries cannot export without authenticating first.
     - Added `test/phase_four_journal_review_test.dart` (11 unit & widget tests covering date boundaries, legacy completed tasks, habit schedule history, quiet-day suppression, prompts, insights, canceled/unavailable auth, immediate & timed auto-lock, repeated reflection saves / Journal edits / deletion / midnight rollover, locked Journal & Daily Review masking, hidden previews, narrow keyboard layout, and draft recovery).
     - **Verified with `D:\flutter-3.38.9-zenit\bin\flutter.bat`:** `pub get --offline` → `Got dependencies!`; `analyze --no-pub` → `No issues found!`; `dart format` clean on `test/phase_four_journal_review_test.dart`; `dart-mcp-server` `analyze_files` → `No errors`; `test --no-pub` (with `NO_PROXY=127.0.0.1,localhost`) → **50/50 tests passed**.
+  - **Phase 5 — Focus and More (Points 11 & 13) (completed on `Test/Dev`):**
+    - Added `BackupPreview` and `DataExportService.inspectJsonBackup` (`lib/core/services/data_export_service.dart`) reusing `_parseBackup` so backup preview & restore validate identically.
+    - Added non-blocking `ZenitHaptics` helper (`lib/shared/utils/haptics_helper.dart`) gated by `UserSettings.hapticsEnabled` (`unawaited` so platform calls never stall UI state updates).
+    - Added `ZenTimerNotifier.reconcileIfRunning()` (`lib/features/zen_mode/providers/zen_mode_provider.dart`) and wired it in `lib/main.dart` on `AppLifecycleState.resumed`.
+    - Wired `UserSettings.themeMode` and `UserSettings.reducedMotion` (`MediaQuery.disableAnimations`) in `lib/main.dart`; updated `zen_ambient_view.dart` to zero out drift/control animations when `reducedMotion` is on; pointed `/settings` route cleanly to `MoreView`.
+    - Added native Android `zenit/settings` MethodChannel (`openNotificationSettings`) in `android/app/src/main/kotlin/com/zenit/app/MainActivity.kt` for opening system notification settings when permission is denied.
+    - Built `lib/features/zen_mode/widgets/focus_settings_sheet.dart` (presets `15/3`, `25/5`, `45/10`, `50/10`, custom focus/break sliders locked while running, shared Silent Focus toggle) and `lib/features/zen_mode/views/focus_history_view.dart` (daily/weekly totals, date-grouped sessions with task snapshot, duration, cycles, status).
+    - Redesigned `lib/features/zen_mode/views/zen_mode_view.dart` (thin circular progress ring with tabular digits, History & Settings header actions, compact task selector, duration/Silent Focus chips, single `Start focus` button when idle, minimal daily summary, state-appropriate Pause/Resume/Skip/confirmed End/Complete task controls, and clear Pro badge on Ambient View).
+    - Merged Settings into `lib/features/more/views/more_view.dart` using modular sheets in `lib/features/more/widgets/more_sheets.dart` (Appearance with System/Light/Dark previews + reduced motion + haptics, Notifications with permission status + device settings link + journal reminder + time format + shared Silent Focus, Widgets with previews/Pro status/setup/refresh, Privacy reusing `showJournalPrivacySheet`, Backup with last exported timestamp + preview/validation + Back up first + confirmed restore + separated Delete all data, About with dynamic version/release notes/feedback without personal records/privacy & terms/licenses, debug-only Developer options; removed obsolete currency UI while preserving legacy backup parsing). Turned `settings_view.dart` into a thin wrapper forwarding to `MoreView`.
+    - Updated `test/everyday_screens_test.dart` for the unified More hub and added `test/phase_five_focus_more_test.dart` (6 unit & widget tests).
+    - **Verified with `D:\flutter-3.38.9-zenit\bin\flutter.bat`:** `analyze --no-pub` → `No issues found!`; `dart-mcp-server` `analyze_files` → `No errors`; `test --no-pub` (with `NO_PROXY=127.0.0.1,localhost`) → **56/56 tests passed**.
 - **Working Tree State:**
-  - Phase 4 changes (including `macos/` and `windows/` generated plugin registrants for `local_auth`) are committed on `Test/Dev` and pushed to `origin/Test/Dev`.
+  - Phase 5 changes are committed on `Test/Dev` and pushed to `origin/Test/Dev`.
   - Root also contains gitignored local Java crash logs (`hs_err_pid*.log`, `replay_pid*.log`); do not commit those.
 - **Known Issues / Pending Checks:**
   - Existing mock `NotificationService` `LateInitializationError` warning appears in test logs (non-fatal; handled by `try/catch` in `NotificationService.initialize`).
   - `flutter` on global PATH is 3.35.6 (Dart 3.9.2); always use `D:\flutter-3.38.9-zenit\bin\flutter.bat` here.
-  - Physical device checks pending: `local_auth` biometric/PIN prompt on Android (`FlutterFragmentActivity`), keyboard heights, TalkBack, encrypted Build 6 on-device upgrade, notifications, Play billing.
+  - Physical device checks pending: `local_auth` biometric/PIN prompt on Android (`FlutterFragmentActivity`), Android `openNotificationSettings` intent, keyboard heights, TalkBack, encrypted Build 6 on-device upgrade, background timer/Doze resume, Play billing.
   - Context7 MCP is not yet installed/configured; install via Marketplace card before package doc lookups.
 - **Immediate Next Steps (Implementation Order):**
-  1. **Phase 5 — Focus and More (Points 11 & 13) (START HERE):**
-     - Redesign Focus screen (`lib/features/zen_mode/views/zen_mode_view.dart`): thin circular progress ring, tabular digits, compact task selector, focus/break durations, single Start focus button, Silent Focus synced with notification settings, minimal daily summary, state-appropriate running/paused/break controls, Pro badge on Ambient View.
-     - Add dedicated Focus history view grouped by date (linked task, duration, status, daily/weekly totals) reusing `allFocusSessionsProvider`.
-     - Add shared Focus settings sheet/route opened from Focus header and More.
-     - Merge Settings into More (`lib/features/more/views/more_view.dart`, preserve `/settings` deep link redirecting or rendering cleanly): Membership card placeholder (finalized in Phase 6), Appearance (wire `UserSettings.themeMode` in `lib/main.dart`, reduced motion, haptics with preview), Notifications (permission status + device settings link, journal reminder toggle/time, time format, Silent Focus), Backup (last exported timestamp via `getLastExportedAt`/`setLastExportedAt`, file preview & validation before restore, confirm replacement, offer backup first, separate Delete all data), Widgets (previews, Pro status, pinning/setup instructions, refresh), Privacy (reuse `showJournalPrivacySheet` settings & explanations), About (dynamic version/build, release notes, feedback without personal records, rating, privacy/terms, licenses), and remove obsolete currency UI while preserving legacy backup parsing.
-  2. **Phase 6 — Monetization and verification (Point 14):** Centralize entitlements (15 active tasks, 5 active habits, free basic reminders), Play `zenit_pro_monthly` membership card & verified ownership states, audit every gate, run full automated suite + release checklist.
+  1. **Phase 6 — Monetization and verification (Point 14) (START HERE):**
+     - Centralize entitlement rules in `lib/core/providers/pro_access_provider.dart` (raise `zenitFreeActiveTaskLimit` `10` → `15`, keep `zenitFreeHabitLimit = 5`, enable basic task & habit reminders for everyone — free `reminderDecision()`), enforce limits on new creation without blocking existing records, edits, completion, backup, or restore.
+     - Remove legacy `zenit_pro_yearly` / `zenit_pro_lifetime` references in favor of single Play subscription `zenit_pro_monthly` displaying localized price & renewal terms returned by Play.
+     - Upgrade membership card in `MoreView` and `ProView` with distinct states (unknown ownership vs confirmed expiry, offline, pending, active, canceled-with-remaining-access), Play subscription management link, Restore purchases, Refresh status, cancellation guidance, terms/privacy links, and verified-only dates.
+     - Audit every gate across Tasks, Habits, Daily Review, Focus/Ambient View, Journal (prompts/insights), and Widgets against the Point 14 matrix.
+     - Run full automated suite + release checklist.
 
