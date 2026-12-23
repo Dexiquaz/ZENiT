@@ -22,6 +22,7 @@ import 'features/habit_tracker/views/habit_tracker_view.dart';
 import 'features/todo/views/todo_view.dart';
 import 'features/todo/models/task_model.dart';
 import 'features/todo/providers/todo_provider.dart';
+import 'features/calendar_journal/services/journal_lock_service.dart';
 import 'features/calendar_journal/views/calendar_journal_view.dart';
 import 'features/pro/views/pro_view.dart';
 import 'features/onboarding/views/onboarding_view.dart';
@@ -244,6 +245,14 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final lockNotifier = ref.read(journalLockProvider.notifier);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      lockNotifier.onAppBackgrounded();
+    } else if (state == AppLifecycleState.resumed) {
+      lockNotifier.onAppResumed();
+    }
+
     if (!(Platform.isAndroid || Platform.isIOS)) {
       return;
     }
