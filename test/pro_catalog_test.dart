@@ -17,8 +17,8 @@ SubscriptionOfferDetailsWrapper _offer(
     PricingPhaseWrapper(
       billingCycleCount: 0,
       billingPeriod: period,
-      formattedPrice: 'INR 100',
-      priceAmountMicros: 100000000,
+      formattedPrice: '₹99',
+      priceAmountMicros: 99000000,
       priceCurrencyCode: 'INR',
       recurrenceMode: recurrenceMode,
     ),
@@ -30,7 +30,7 @@ List<GooglePlayProductDetails> _subscription(
   List<SubscriptionOfferDetailsWrapper> offers,
 ) => GooglePlayProductDetails.fromProductDetails(
   ProductDetailsWrapper(
-    description: 'Subscription',
+    description: 'Monthly subscription',
     name: id,
     productId: id,
     productType: ProductType.subs,
@@ -40,41 +40,42 @@ List<GooglePlayProductDetails> _subscription(
 );
 
 void main() {
-  test('selects one regular price per tier and retains the matching offer', () {
-    final lifetime = GooglePlayProductDetails.fromProductDetails(
-      const ProductDetailsWrapper(
-        description: 'Lifetime',
-        name: 'Lifetime',
-        productId: zenitProLifetimeProductId,
-        productType: ProductType.inapp,
-        oneTimePurchaseOfferDetails: OneTimePurchaseOfferDetailsWrapper(
-          formattedPrice: 'INR 1000',
-          priceAmountMicros: 1000000000,
-          priceCurrencyCode: 'INR',
+  test(
+    'selects only the standard recurring monthly offer and rejects legacy plans',
+    () {
+      final legacyLifetime = GooglePlayProductDetails.fromProductDetails(
+        const ProductDetailsWrapper(
+          description: 'Lifetime',
+          name: 'Lifetime',
+          productId: 'zenit_pro_lifetime',
+          productType: ProductType.inapp,
+          oneTimePurchaseOfferDetails: OneTimePurchaseOfferDetailsWrapper(
+            formattedPrice: '₹999',
+            priceAmountMicros: 999000000,
+            priceCurrencyCode: 'INR',
+          ),
+          title: 'Lifetime',
         ),
-        title: 'Lifetime',
-      ),
-    ).single;
-    final plans = selectZenitProProducts([
-      lifetime,
-      ..._subscription(zenitProYearlyProductId, [_offer('P1Y', 'year')]),
-      ..._subscription(zenitProMonthlyProductId, [
-        _offer('P1M', 'intro', offerId: 'promo'),
-        _offer('P1Y', 'mislabeled'),
-        _offer('P1M', 'prepaid', recurrenceMode: RecurrenceMode.nonRecurring),
-        _offer('P1M', 'month'),
-      ]),
-    ], isAndroid: true).cast<GooglePlayProductDetails>();
+      ).single;
 
-    expect(plans.map((product) => product.id), [
-      zenitProMonthlyProductId,
-      zenitProYearlyProductId,
-      zenitProLifetimeProductId,
-    ]);
-    expect(plans.map((product) => product.offerToken), ['month', 'year', null]);
-  });
+      final plans = selectZenitProProducts([
+        legacyLifetime,
+        ..._subscription('zenit_pro_yearly', [_offer('P1Y', 'year')]),
+        ..._subscription(zenitProMonthlyProductId, [
+          _offer('P1M', 'intro', offerId: 'promo'),
+          _offer('P1Y', 'mislabeled'),
+          _offer('P1M', 'prepaid', recurrenceMode: RecurrenceMode.nonRecurring),
+          _offer('P1M', 'month'),
+        ]),
+      ], isAndroid: true).cast<GooglePlayProductDetails>();
 
-  test('hides ambiguous plans rather than picking an arbitrary offer', () {
+      expect(plans.map((product) => product.id), [zenitProMonthlyProductId]);
+      expect(plans.single.offerToken, 'month');
+      expect(plans.single.price, '₹99');
+    },
+  );
+
+  test('hides ambiguous monthly offers rather than picking arbitrarily', () {
     final plans = selectZenitProProducts(
       _subscription(zenitProMonthlyProductId, [
         _offer('P1M', 'base-a'),

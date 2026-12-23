@@ -461,8 +461,8 @@ class _WidgetsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final proState = ref.watch(proAccessProvider);
-    final isPro = proState.value ?? false;
+    ref.watch(proAccessProvider);
+    final isPro = ref.read(proAccessProvider.notifier).widgetsDecision().allowed;
 
     return SafeArea(
       top: false,
@@ -541,7 +541,7 @@ class _WidgetsSheet extends ConsumerWidget {
                     ref.read(allTaskListProvider).value ?? const <Task>[];
                 final allowed = ref
                     .read(proAccessProvider.notifier)
-                    .ambientViewDecision()
+                    .widgetsDecision()
                     .allowed;
                 await WidgetBridgeService.syncFromState(
                   canUseWidgets: allowed,

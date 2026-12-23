@@ -5,9 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/utils/time_picker_helper.dart';
 import '../models/habit.dart';
 import '../providers/habit_provider.dart';
-import 'package:go_router/go_router.dart';
 import '../../../core/providers/pro_access_provider.dart';
-import '../../../shared/utils/ui_helpers.dart';
 
 class EditHabitSheet extends ConsumerStatefulWidget {
   const EditHabitSheet({super.key, required this.habit});
@@ -61,11 +59,10 @@ class _EditHabitSheetState extends ConsumerState<EditHabitSheet> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(proAccessProvider);
-    final reminderDecision = ref
+    final canUseReminders = ref
         .read(proAccessProvider.notifier)
-        .reminderDecision();
-    final canUseReminders = reminderDecision.allowed;
+        .reminderDecision()
+        .allowed;
 
     return EditorSheet(
       submitLabel: 'Save changes',
@@ -134,30 +131,12 @@ class _EditHabitSheetState extends ConsumerState<EditHabitSheet> {
         const SizedBox(height: 16),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
-          title: Row(
-            children: [
-              const Flexible(child: Text('Enable reminder')),
-              if (!canUseReminders) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.workspace_premium,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ],
-          ),
+          title: const Text('Enable reminder'),
           subtitle: const Text('Schedule notifications for this habit'),
           value: _reminderEnabled,
           onChanged: canUseReminders
               ? (value) => setState(() => _reminderEnabled = value)
-              : (_) {
-                  showWarningSnackBar(
-                    context,
-                    reminderDecision.message ?? 'Upgrade to ZENiT Pro.',
-                  );
-                  context.push('/upgrade');
-                },
+              : null,
         ),
         if (_reminderEnabled) ...[
           const SizedBox(height: 8),

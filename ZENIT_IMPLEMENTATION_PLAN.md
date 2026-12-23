@@ -1,6 +1,6 @@
 # ZENiT | Next update implementation plan
 
-**Scope approved through Point 14 · Baseline 1.3.0+6 · Implementation pending**
+**Scope approved through Point 14 · Baseline 1.3.0+6 · Phases 1–6 implemented; device & Play release checks pending**
 
 This is the working checklist for the next update. Check boxes indicate verified work, not approval. The [later backlog](#later-backlog) is separate and does not block this release.
 
@@ -27,11 +27,11 @@ Use this table for UI, underlying feature checks, widgets and subscription copy.
 
 ### Subscription behavior
 
-- [ ] Centralize access rules. Raise the active task limit from 10 to 15. Keep 5 active habits. Enable basic task and habit reminders for everyone. Enforce limits on new creation without blocking existing records, edits, completion, backup or restoration.
-- [ ] Use a compact membership card in More. Free users see Explore Pro. Subscribers see status, plan and Manage subscription. Provide Play subscription management, Restore purchases, Refresh status and cancellation guidance. Show dates only when verified.
-- [ ] Explain shipped benefits, price, billing period and automatic renewal before purchase. Include terms and privacy links. Use contextual upgrade prompts at limits and premium actions. Avoid repeated prompts, launch interruptions or promotions for subscribers.
-- [ ] Distinguish unknown ownership from confirmed expiry. Recheck ownership on launch, resume, purchase and manual refresh. Handle offline and pending states without falsely reporting a purchase or revocation. Keep debug overrides out of release builds.
-- [ ] Cancellation retains access through the paid period. Confirmed expiry or revocation locks premium views and widgets. Retain every record, privacy lock and preference, even above free limits. Restore access on valid resubscription. Never erase data to enforce a limit.
+- [x] Centralize access rules. Raise the active task limit from 10 to 15. Keep 5 active habits. Enable basic task and habit reminders for everyone. Enforce limits on new creation without blocking existing records, edits, completion, backup or restoration.
+- [x] Use a compact membership card in More. Free users see Explore Pro. Subscribers see status, plan and Manage subscription. Provide Play subscription management, Restore purchases, Refresh status and cancellation guidance. Show dates only when verified.
+- [x] Explain shipped benefits, price, billing period and automatic renewal before purchase. Include terms and privacy links. Use contextual upgrade prompts at limits and premium actions. Avoid repeated prompts, launch interruptions or promotions for subscribers.
+- [x] Distinguish unknown ownership from confirmed expiry. Recheck ownership on launch, resume, purchase and manual refresh. Handle offline and pending states without falsely reporting a purchase or revocation. Keep debug overrides out of release builds.
+- [x] Cancellation retains access through the paid period. Confirmed expiry or revocation locks premium views and widgets. Retain every record, privacy lock and preference, even above free limits. Restore access on valid resubscription. Never erase data to enforce a limit.
 
 ## 01–04. Today and Daily Review navigation
 
@@ -137,7 +137,7 @@ Merge Settings into **More**. Replace the redundant settings hub with grouped ro
 
 ## Release checklist
 
-- [ ] Run static analysis and the full automated suite. Add regression tests for all-day review access, date filtering, free limits, shared reflections, draft recovery, privacy and entitlement changes.
+- [x] Run static analysis and the full automated suite. Add regression tests for all-day review access, date filtering, free limits, shared reflections, draft recovery, privacy and entitlement changes.
 - [ ] Upgrade a populated Build 6 installation without uninstalling. Test older database migrations, failed opens, malformed backups and legacy JSON. Verify journals, streaks, tasks, settings and focus history survive. Test destructive restore scenarios on disposable data.
 - [ ] Check light/dark themes, large text, narrow screens, keyboard heights, screen reader actions and reduced motion on emulator and phone. Verify all four forms on the phone that exposed the keyboard issue.
 - [ ] Test offline use, midnight rollover, background timers, notification denial and app restarts. Resize both widgets to minimum and maximum sizes with long titles, empty lists and active sessions.
