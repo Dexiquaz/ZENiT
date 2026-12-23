@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/item_actions.dart';
 import '../../../shared/widgets/module_bottom_action.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +21,7 @@ class TodoView extends ConsumerWidget {
     final tasksData = ref.watch(allTaskListProvider);
     final selectedProject = ref.watch(selectedProjectProvider);
     final proNotifier = ref.read(proAccessProvider.notifier);
+    ref.watch(proAccessProvider);
     final taskList = tasksData.hasValue ? tasksData.value! : <Task>[];
     final activeTaskCount = taskList.where((task) => !task.completed).length;
     final taskGateDecision = proNotifier.taskCreationDecision(activeTaskCount);
@@ -334,9 +336,7 @@ class TodoView extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete project?'),
-        content: Text(
-          'Delete “${project.name}” and all its tasks?',
-        ),
+        content: Text('Delete “${project.name}” and all its tasks?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -384,7 +384,14 @@ class _TaskTile extends ConsumerWidget {
               context,
             ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
           : Theme.of(context).colorScheme.surfaceContainerLow,
-      child: InkWell(
+      clipBehavior: Clip.antiAlias,
+      child: ItemActionSurface(
+        key: ValueKey(task.id),
+        itemName: 'task',
+        title: task.title,
+        onEdit: () => onEdit(task),
+        onDelete: () =>
+            ref.read(taskListProvider.notifier).deleteTask(task.id!),
         onTap: () => onEdit(task),
         child: Padding(
           padding: const EdgeInsets.only(
@@ -446,7 +453,8 @@ class _TaskTile extends ConsumerWidget {
                     ],
                     if (task.dueDate != null) ...[
                       const SizedBox(height: 4),
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Icon(
                             Icons.access_time,
@@ -467,7 +475,8 @@ class _TaskTile extends ConsumerWidget {
                       ),
                       if (task.reminderAt != null) ...[
                         const SizedBox(height: 4),
-                        Row(
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Icon(
                               Icons.notifications_active_outlined,
@@ -493,12 +502,10 @@ class _TaskTile extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              // Priority chip and icons - centered
-              Row(
+              Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-
                   if (!task.completed)
                     SizedBox.square(
                       dimension: 40,
@@ -510,8 +517,9 @@ class _TaskTile extends ConsumerWidget {
                           color: Theme.of(context).colorScheme.primary,
                         ),
                         onPressed: () async {
-                          final zenNotifier =
-                              ref.read(zenTimerProvider.notifier);
+                          final zenNotifier = ref.read(
+                            zenTimerProvider.notifier,
+                          );
                           await zenNotifier.setLinkedTask(
                             taskId: task.id,
                             taskTitle: task.title,
@@ -523,51 +531,31 @@ class _TaskTile extends ConsumerWidget {
                         },
                       ),
                     ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox.square(
-                        dimension: 40,
-                        child: IconButton(
-                          tooltip: task.pinned ? 'Unpin' : 'Pin to top 3',
-                          icon: Icon(
-                            task.pinned
-                                ? Icons.push_pin
-                                : Icons.push_pin_outlined,
-                            size: 18,
-                            color: task.pinned
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                          ),
-                          onPressed: task.completed
-                              ? null
-                              : () async {
-                                  final ok = await ref
-                                      .read(taskListProvider.notifier)
-                                      .setTaskPinned(task, !task.pinned);
-                                  if (!ok && context.mounted) {
-                                    showSnackBar(
-                                      context,
-                                      'You can pin up to 3 active tasks only.',
-                                    );
-                                  }
-                                },
-                        ),
+                  SizedBox.square(
+                    dimension: 40,
+                    child: IconButton(
+                      tooltip: task.pinned ? 'Unpin' : 'Pin to top 3',
+                      icon: Icon(
+                        task.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                        size: 18,
+                        color: task.pinned
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                      SizedBox.square(
-                        dimension: 40,
-                        child: IconButton(
-                          tooltip: 'Delete task',
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: () => ref
-                              .read(taskListProvider.notifier)
-                              .deleteTask(task.id!),
-                        ),
-                      ),
-                    ],
+                      onPressed: task.completed
+                          ? null
+                          : () async {
+                              final ok = await ref
+                                  .read(taskListProvider.notifier)
+                                  .setTaskPinned(task, !task.pinned);
+                              if (!ok && context.mounted) {
+                                showSnackBar(
+                                  context,
+                                  'You can pin up to 3 active tasks only.',
+                                );
+                              }
+                            },
+                    ),
                   ),
                 ],
               ),

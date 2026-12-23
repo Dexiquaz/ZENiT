@@ -5,6 +5,32 @@ import '../services/notification_service.dart';
 
 enum ReminderTimeFormat { system, h12, h24 }
 
+enum AppThemeMode {
+  system,
+  light,
+  dark;
+
+  ThemeMode get themeMode => switch (this) {
+    AppThemeMode.system => ThemeMode.system,
+    AppThemeMode.light => ThemeMode.light,
+    AppThemeMode.dark => ThemeMode.dark,
+  };
+}
+
+enum JournalAutoLock {
+  immediate,
+  oneMinute,
+  fiveMinutes,
+  fifteenMinutes;
+
+  Duration get gracePeriod => switch (this) {
+    JournalAutoLock.immediate => Duration.zero,
+    JournalAutoLock.oneMinute => const Duration(minutes: 1),
+    JournalAutoLock.fiveMinutes => const Duration(minutes: 5),
+    JournalAutoLock.fifteenMinutes => const Duration(minutes: 15),
+  };
+}
+
 class UserSettings {
   final String currency;
   final bool journalPromptEnabled;
@@ -15,6 +41,12 @@ class UserSettings {
   final int breakDurationMinutes;
   final bool silentFocusNotifications;
   final bool hasCompletedOnboarding;
+  final AppThemeMode themeMode;
+  final bool reducedMotion;
+  final bool hapticsEnabled;
+  final bool journalLockEnabled;
+  final JournalAutoLock journalAutoLock;
+  final bool journalHidePreviews;
 
   UserSettings({
     this.currency = r'$',
@@ -26,6 +58,12 @@ class UserSettings {
     this.breakDurationMinutes = 5,
     this.silentFocusNotifications = true,
     this.hasCompletedOnboarding = false,
+    this.themeMode = AppThemeMode.dark,
+    this.reducedMotion = false,
+    this.hapticsEnabled = true,
+    this.journalLockEnabled = false,
+    this.journalAutoLock = JournalAutoLock.immediate,
+    this.journalHidePreviews = false,
   });
 
   TimeOfDay get journalReminderTime =>
@@ -41,6 +79,12 @@ class UserSettings {
     int? breakDurationMinutes,
     bool? silentFocusNotifications,
     bool? hasCompletedOnboarding,
+    AppThemeMode? themeMode,
+    bool? reducedMotion,
+    bool? hapticsEnabled,
+    bool? journalLockEnabled,
+    JournalAutoLock? journalAutoLock,
+    bool? journalHidePreviews,
   }) {
     return UserSettings(
       currency: currency ?? this.currency,
@@ -55,6 +99,12 @@ class UserSettings {
           silentFocusNotifications ?? this.silentFocusNotifications,
       hasCompletedOnboarding:
           hasCompletedOnboarding ?? this.hasCompletedOnboarding,
+      themeMode: themeMode ?? this.themeMode,
+      reducedMotion: reducedMotion ?? this.reducedMotion,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      journalLockEnabled: journalLockEnabled ?? this.journalLockEnabled,
+      journalAutoLock: journalAutoLock ?? this.journalAutoLock,
+      journalHidePreviews: journalHidePreviews ?? this.journalHidePreviews,
     );
   }
 
@@ -69,35 +119,84 @@ class UserSettings {
       'breakDurationMinutes': breakDurationMinutes,
       'silentFocusNotifications': silentFocusNotifications,
       'hasCompletedOnboarding': hasCompletedOnboarding,
+      'themeMode': themeMode.name,
+      'reducedMotion': reducedMotion,
+      'hapticsEnabled': hapticsEnabled,
+      'journalLockEnabled': journalLockEnabled,
+      'journalAutoLock': journalAutoLock.name,
+      'journalHidePreviews': journalHidePreviews,
     };
   }
 
-  factory UserSettings.fromBackupMap(Map<String, dynamic> map) {
+  factory UserSettings.fromBackupMap(
+    Map<String, dynamic> map, {
+    UserSettings? fallback,
+  }) {
+    final base = fallback ?? UserSettings();
     final formatRaw = map['reminderTimeFormat']?.toString();
-    final reminderTimeFormat = switch (formatRaw) {
-      'h12' => ReminderTimeFormat.h12,
-      'h24' => ReminderTimeFormat.h24,
-      _ => ReminderTimeFormat.system,
-    };
+    final reminderTimeFormat = map.containsKey('reminderTimeFormat')
+        ? switch (formatRaw) {
+            'h12' => ReminderTimeFormat.h12,
+            'h24' => ReminderTimeFormat.h24,
+            _ => ReminderTimeFormat.system,
+          }
+        : base.reminderTimeFormat;
 
-    final focus = (map['focusDurationMinutes'] as num?)?.toInt() ?? 25;
-    final rest = (map['breakDurationMinutes'] as num?)?.toInt() ?? 5;
-    final silentFocusNotifications =
-        (map['silentFocusNotifications'] as bool?) ?? true;
-    final hasCompletedOnboarding =
-        (map['hasCompletedOnboarding'] as bool?) ?? false;
+    final themeRaw = map['themeMode']?.toString();
+    final themeMode = map.containsKey('themeMode')
+        ? switch (themeRaw) {
+            'system' => AppThemeMode.system,
+            'light' => AppThemeMode.light,
+            'dark' => AppThemeMode.dark,
+            _ => base.themeMode,
+          }
+        : base.themeMode;
+
+    final autoLockRaw = map['journalAutoLock']?.toString();
+    final journalAutoLock = map.containsKey('journalAutoLock')
+        ? switch (autoLockRaw) {
+            'oneMinute' => JournalAutoLock.oneMinute,
+            'fiveMinutes' => JournalAutoLock.fiveMinutes,
+            'fifteenMinutes' => JournalAutoLock.fifteenMinutes,
+            'immediate' => JournalAutoLock.immediate,
+            _ => base.journalAutoLock,
+          }
+        : base.journalAutoLock;
+
+    final focus =
+        (map['focusDurationMinutes'] as num?)?.toInt() ??
+        base.focusDurationMinutes;
+    final rest =
+        (map['breakDurationMinutes'] as num?)?.toInt() ??
+        base.breakDurationMinutes;
 
     return UserSettings(
-      currency: (map['currency'] as String?) ?? r'$',
-      journalPromptEnabled: (map['journalPromptEnabled'] as bool?) ?? true,
-      journalReminderHour: (map['journalReminderHour'] as num?)?.toInt() ?? 21,
+      currency: (map['currency'] as String?) ?? base.currency,
+      journalPromptEnabled:
+          (map['journalPromptEnabled'] as bool?) ?? base.journalPromptEnabled,
+      journalReminderHour:
+          (map['journalReminderHour'] as num?)?.toInt() ??
+          base.journalReminderHour,
       journalReminderMinute:
-          (map['journalReminderMinute'] as num?)?.toInt() ?? 0,
+          (map['journalReminderMinute'] as num?)?.toInt() ??
+          base.journalReminderMinute,
       reminderTimeFormat: reminderTimeFormat,
       focusDurationMinutes: focus.clamp(1, 60).toInt(),
       breakDurationMinutes: rest.clamp(1, 30).toInt(),
-      silentFocusNotifications: silentFocusNotifications,
-      hasCompletedOnboarding: hasCompletedOnboarding,
+      silentFocusNotifications:
+          (map['silentFocusNotifications'] as bool?) ??
+          base.silentFocusNotifications,
+      hasCompletedOnboarding:
+          (map['hasCompletedOnboarding'] as bool?) ??
+          base.hasCompletedOnboarding,
+      themeMode: themeMode,
+      reducedMotion: (map['reducedMotion'] as bool?) ?? base.reducedMotion,
+      hapticsEnabled: (map['hapticsEnabled'] as bool?) ?? base.hapticsEnabled,
+      journalLockEnabled:
+          (map['journalLockEnabled'] as bool?) ?? base.journalLockEnabled,
+      journalAutoLock: journalAutoLock,
+      journalHidePreviews:
+          (map['journalHidePreviews'] as bool?) ?? base.journalHidePreviews,
     );
   }
 }
@@ -117,6 +216,13 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
   static const _silentFocusNotificationsKey =
       'setting_silent_focus_notifications';
   static const _hasCompletedOnboardingKey = 'setting_has_completed_onboarding';
+  static const _themeModeKey = 'setting_theme_mode';
+  static const _reducedMotionKey = 'setting_reduced_motion';
+  static const _hapticsEnabledKey = 'setting_haptics_enabled';
+  static const _journalLockEnabledKey = 'setting_journal_lock_enabled';
+  static const _journalAutoLockKey = 'setting_journal_auto_lock';
+  static const _journalHidePreviewsKey = 'setting_journal_hide_previews';
+  static const _lastExportedAtKey = 'meta_last_exported_at';
 
   final _notifications = NotificationService.instance;
 
@@ -140,6 +246,20 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
         await SecureStorageHelper.getBool(_silentFocusNotificationsKey) ?? true;
     final hasCompletedOnboarding =
         await SecureStorageHelper.getBool(_hasCompletedOnboardingKey) ?? false;
+    final themeMode = _parseThemeMode(
+      await SecureStorageHelper.getString(_themeModeKey),
+    );
+    final reducedMotion =
+        await SecureStorageHelper.getBool(_reducedMotionKey) ?? false;
+    final hapticsEnabled =
+        await SecureStorageHelper.getBool(_hapticsEnabledKey) ?? true;
+    final journalLockEnabled =
+        await SecureStorageHelper.getBool(_journalLockEnabledKey) ?? false;
+    final journalAutoLock = _parseJournalAutoLock(
+      await SecureStorageHelper.getString(_journalAutoLockKey),
+    );
+    final journalHidePreviews =
+        await SecureStorageHelper.getBool(_journalHidePreviewsKey) ?? false;
 
     final settings = UserSettings(
       currency: currency,
@@ -151,6 +271,12 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
       breakDurationMinutes: breakDurationMinutes,
       silentFocusNotifications: silentFocusNotifications,
       hasCompletedOnboarding: hasCompletedOnboarding,
+      themeMode: themeMode,
+      reducedMotion: reducedMotion,
+      hapticsEnabled: hapticsEnabled,
+      journalLockEnabled: journalLockEnabled,
+      journalAutoLock: journalAutoLock,
+      journalHidePreviews: journalHidePreviews,
     );
     await _syncJournalPrompt(settings);
 
@@ -228,6 +354,60 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
     state = AsyncData(updated);
   }
 
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    await SecureStorageHelper.setString(_themeModeKey, mode.name);
+
+    final current = state.hasValue ? state.value! : UserSettings();
+    state = AsyncData(current.copyWith(themeMode: mode));
+  }
+
+  Future<void> setReducedMotion(bool enabled) async {
+    await SecureStorageHelper.setBool(_reducedMotionKey, enabled);
+
+    final current = state.hasValue ? state.value! : UserSettings();
+    state = AsyncData(current.copyWith(reducedMotion: enabled));
+  }
+
+  Future<void> setHapticsEnabled(bool enabled) async {
+    await SecureStorageHelper.setBool(_hapticsEnabledKey, enabled);
+
+    final current = state.hasValue ? state.value! : UserSettings();
+    state = AsyncData(current.copyWith(hapticsEnabled: enabled));
+  }
+
+  Future<void> setJournalLockEnabled(bool enabled) async {
+    await SecureStorageHelper.setBool(_journalLockEnabledKey, enabled);
+
+    final current = state.hasValue ? state.value! : UserSettings();
+    state = AsyncData(current.copyWith(journalLockEnabled: enabled));
+  }
+
+  Future<void> setJournalAutoLock(JournalAutoLock autoLock) async {
+    await SecureStorageHelper.setString(_journalAutoLockKey, autoLock.name);
+
+    final current = state.hasValue ? state.value! : UserSettings();
+    state = AsyncData(current.copyWith(journalAutoLock: autoLock));
+  }
+
+  Future<void> setJournalHidePreviews(bool enabled) async {
+    await SecureStorageHelper.setBool(_journalHidePreviewsKey, enabled);
+
+    final current = state.hasValue ? state.value! : UserSettings();
+    state = AsyncData(current.copyWith(journalHidePreviews: enabled));
+  }
+
+  Future<DateTime?> getLastExportedAt() async {
+    final raw = await SecureStorageHelper.getString(_lastExportedAtKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setLastExportedAt(DateTime timestamp) async {
+    await SecureStorageHelper.setString(
+      _lastExportedAtKey,
+      timestamp.toIso8601String(),
+    );
+  }
+
   Future<void> resyncJournalPrompt() async {
     final current = state.hasValue ? state.value! : await future;
     await _syncJournalPrompt(current);
@@ -243,6 +423,12 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
     await SecureStorageHelper.remove(_breakDurationMinutesKey);
     await SecureStorageHelper.remove(_silentFocusNotificationsKey);
     await SecureStorageHelper.remove(_hasCompletedOnboardingKey);
+    await SecureStorageHelper.remove(_themeModeKey);
+    await SecureStorageHelper.remove(_reducedMotionKey);
+    await SecureStorageHelper.remove(_hapticsEnabledKey);
+    await SecureStorageHelper.remove(_journalLockEnabledKey);
+    await SecureStorageHelper.remove(_journalAutoLockKey);
+    await SecureStorageHelper.remove(_journalHidePreviewsKey);
 
     final defaults = UserSettings();
     state = AsyncData(defaults);
@@ -255,7 +441,10 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
   }
 
   Future<void> applyBackupMap(Map<String, dynamic> map) async {
-    final restored = UserSettings.fromBackupMap(map);
+    // Preserve device-local preferences (notably journal privacy lock) when
+    // restoring an older backup that omits those keys.
+    final current = state.hasValue ? state.value! : await future;
+    final restored = UserSettings.fromBackupMap(map, fallback: current);
 
     await SecureStorageHelper.setString(_currencyKey, restored.currency);
     await SecureStorageHelper.setBool(
@@ -290,6 +479,30 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
       _hasCompletedOnboardingKey,
       restored.hasCompletedOnboarding,
     );
+    await SecureStorageHelper.setString(
+      _themeModeKey,
+      restored.themeMode.name,
+    );
+    await SecureStorageHelper.setBool(
+      _reducedMotionKey,
+      restored.reducedMotion,
+    );
+    await SecureStorageHelper.setBool(
+      _hapticsEnabledKey,
+      restored.hapticsEnabled,
+    );
+    await SecureStorageHelper.setBool(
+      _journalLockEnabledKey,
+      restored.journalLockEnabled,
+    );
+    await SecureStorageHelper.setString(
+      _journalAutoLockKey,
+      restored.journalAutoLock.name,
+    );
+    await SecureStorageHelper.setBool(
+      _journalHidePreviewsKey,
+      restored.journalHidePreviews,
+    );
 
     state = AsyncData(restored);
     await _syncJournalPrompt(restored);
@@ -303,6 +516,30 @@ class SettingsNotifier extends AsyncNotifier<UserSettings> {
         return ReminderTimeFormat.h24;
       default:
         return ReminderTimeFormat.system;
+    }
+  }
+
+  AppThemeMode _parseThemeMode(String? raw) {
+    switch (raw) {
+      case 'system':
+        return AppThemeMode.system;
+      case 'light':
+        return AppThemeMode.light;
+      default:
+        return AppThemeMode.dark;
+    }
+  }
+
+  JournalAutoLock _parseJournalAutoLock(String? raw) {
+    switch (raw) {
+      case 'oneMinute':
+        return JournalAutoLock.oneMinute;
+      case 'fiveMinutes':
+        return JournalAutoLock.fiveMinutes;
+      case 'fifteenMinutes':
+        return JournalAutoLock.fifteenMinutes;
+      default:
+        return JournalAutoLock.immediate;
     }
   }
 

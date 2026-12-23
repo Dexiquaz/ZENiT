@@ -88,18 +88,18 @@ class TaskNotifier extends AsyncNotifier<List<Task>> {
 
   Future<void> toggleTask(Task task) async {
     final nextCompleted = !task.completed;
-    await _db.updateTask(
-      task.copyWith(
-        completed: nextCompleted,
-        pinned: nextCompleted ? false : task.pinned,
-      ),
+    final updated = task.copyWith(
+      completed: nextCompleted,
+      pinned: nextCompleted ? false : task.pinned,
+      completedAt: nextCompleted ? DateTime.now() : null,
     );
+    await _db.updateTask(updated);
     if (nextCompleted) {
       if (task.id != null) {
         await _notifications.cancelTaskReminder(task.id!);
       }
     } else {
-      await _syncTaskReminder(task.copyWith(completed: false));
+      await _syncTaskReminder(updated);
     }
     ref.invalidateSelf();
     await future;
@@ -123,8 +123,19 @@ class TaskNotifier extends AsyncNotifier<List<Task>> {
   }
 
   Future<void> updateTask(Task task) async {
-    await _db.updateTask(task);
-    await _syncTaskReminder(task);
+    var normalized = task;
+    if (!task.completed && task.completedAt != null) {
+      normalized = task.copyWith(completedAt: null);
+    } else if (task.completed && task.completedAt == null && task.id != null) {
+      // Only stamp completedAt on an active -> completed transition so legacy
+      // completed tasks retain unknown (null) completion timestamps.
+      final previous = await _db.getTaskById(task.id!);
+      if (previous != null && !previous.completed) {
+        normalized = task.copyWith(completedAt: DateTime.now());
+      }
+    }
+    await _db.updateTask(normalized);
+    await _syncTaskReminder(normalized);
     ref.invalidateSelf();
     await future;
   }

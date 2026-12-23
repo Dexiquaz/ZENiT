@@ -5,18 +5,27 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'secure_storage_helper.dart';
+import '../../shared/utils/date_utils.dart';
 import '../../features/habit_tracker/models/habit.dart';
 import '../../features/todo/models/task_model.dart';
 import '../../features/calendar_journal/models/journal_entry.dart';
 import '../../features/zen_mode/models/focus_session.dart';
 
 class DatabaseHelper {
+  static const schemaVersion = 10;
+
   static final DatabaseHelper _instance = DatabaseHelper._internal();
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal();
 
   static Database? _database;
   static Future<Database>? _databaseFuture;
+
+  @visibleForTesting
+  static void setDatabaseForTest(Database? db) {
+    _database = db;
+    _databaseFuture = null;
+  }
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -56,7 +65,7 @@ class DatabaseHelper {
     return openDatabase(
       path,
       password: encryptionKey,
-      version: 9,
+      version: schemaVersion,
       onCreate: createSchema,
       onUpgrade: upgradeSchema,
     );
@@ -80,7 +89,8 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, project_id INTEGER,
         parent_id INTEGER, priority INTEGER, due_date TEXT, reminder_at TEXT,
         is_pinned INTEGER DEFAULT 0, completed INTEGER,
-        created_at TEXT, FOREIGN KEY(project_id) REFERENCES projects(id)
+        created_at TEXT, completed_at TEXT,
+        FOREIGN KEY(project_id) REFERENCES projects(id)
       )''');
     await db.execute('''
       CREATE TABLE focus_sessions(
@@ -99,6 +109,7 @@ class DatabaseHelper {
         FOREIGN KEY(task_id) REFERENCES tasks(id)
       )''');
     await _createJournalTable(db);
+    await _createSchemaV10Objects(db);
     // Seed default project
     await db.insert('projects', {'name': 'PERSONAL'});
     await db.insert('projects', {'name': 'WORK'});
@@ -110,8 +121,55 @@ class DatabaseHelper {
       timestamp TEXT NOT NULL,
       title TEXT,
       content TEXT,
-      mood TEXT
+      mood TEXT,
+      reflection_date TEXT,
+      reflection_snapshot TEXT,
+      updated_at TEXT
     )''');
+
+  static Future<void> _createSchemaV10Objects(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS habit_schedule_history(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        habit_id INTEGER NOT NULL,
+        recurrence INTEGER NOT NULL,
+        reminder_weekday INTEGER,
+        reminder_day_of_month INTEGER,
+        effective_from TEXT NOT NULL,
+        FOREIGN KEY(habit_id) REFERENCES habits(id) ON DELETE CASCADE
+      )''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_habit_schedule_history_habit_id
+      ON habit_schedule_history(habit_id, effective_from)
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS journal_drafts(
+        draft_key TEXT PRIMARY KEY,
+        entry_id INTEGER,
+        target_date TEXT,
+        title TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL DEFAULT '',
+        mood TEXT,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY(entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE
+      )''');
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_journal_entries_reflection_date
+      ON journal_entries(reflection_date)
+      WHERE reflection_date IS NOT NULL
+    ''');
+  }
+
+  static Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (columns.isEmpty || columns.any((c) => c['name'] == column)) return;
+    await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+  }
 
   @visibleForTesting
   static Future<void> upgradeSchema(
@@ -223,21 +281,122 @@ class DatabaseHelper {
       await db.execute('DROP TABLE IF EXISTS transactions_log');
       await db.execute('DROP TABLE IF EXISTS bills');
     }
+
+    if (oldVersion < 10) {
+      // Never backfill historical completion times, schedule histories, or
+      // daily reflection identities from title/date heuristics.
+      await _addColumnIfMissing(db, 'tasks', 'completed_at', 'TEXT');
+      await _addColumnIfMissing(
+        db,
+        'journal_entries',
+        'reflection_date',
+        'TEXT',
+      );
+      await _addColumnIfMissing(
+        db,
+        'journal_entries',
+        'reflection_snapshot',
+        'TEXT',
+      );
+      await _addColumnIfMissing(db, 'journal_entries', 'updated_at', 'TEXT');
+      await _createSchemaV10Objects(db);
+    }
   }
 
   // ── Habits ──
-  Future<int> insertHabit(Habit habit) async =>
-      (await database).insert('habits', habit.toMap());
+  Future<int> insertHabit(Habit habit) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final id = await txn.insert('habits', habit.toMap());
+      await txn.insert(
+        'habit_schedule_history',
+        HabitScheduleChange(
+          habitId: id,
+          recurrence: habit.recurrence,
+          reminderWeekday: habit.reminderWeekday,
+          reminderDayOfMonth: habit.reminderDayOfMonth,
+          effectiveFrom: habit.createdAt,
+        ).toMap(),
+      );
+      return id;
+    });
+  }
+
   Future<List<Habit>> getHabits() async =>
       (await (await database).query('habits')).map(Habit.fromMap).toList();
-  Future<int> updateHabit(Habit habit) async => (await database).update(
-    'habits',
-    habit.toMap(),
-    where: 'id = ?',
-    whereArgs: [habit.id],
-  );
-  Future<int> deleteHabit(int id) async =>
-      (await database).delete('habits', where: 'id = ?', whereArgs: [id]);
+
+  Future<int> updateHabit(Habit habit, {DateTime? effectiveFrom}) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      Map<String, Object?>? previous;
+      if (habit.id != null) {
+        final rows = await txn.query(
+          'habits',
+          columns: ['recurrence', 'reminder_weekday', 'reminder_day_of_month'],
+          where: 'id = ?',
+          whereArgs: [habit.id],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) previous = rows.first;
+      }
+
+      final updatedCount = await txn.update(
+        'habits',
+        habit.toMap(),
+        where: 'id = ?',
+        whereArgs: [habit.id],
+      );
+
+      final scheduleChanged =
+          previous != null &&
+          (previous['recurrence'] != habit.recurrence.index ||
+              previous['reminder_weekday'] != habit.reminderWeekday ||
+              previous['reminder_day_of_month'] != habit.reminderDayOfMonth);
+      if (scheduleChanged && habit.id != null) {
+        await txn.insert(
+          'habit_schedule_history',
+          HabitScheduleChange(
+            habitId: habit.id!,
+            recurrence: habit.recurrence,
+            reminderWeekday: habit.reminderWeekday,
+            reminderDayOfMonth: habit.reminderDayOfMonth,
+            effectiveFrom: effectiveFrom ?? DateTime.now(),
+          ).toMap(),
+        );
+      }
+      return updatedCount;
+    });
+  }
+
+  Future<int> deleteHabit(int id) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      await txn.delete(
+        'habit_schedule_history',
+        where: 'habit_id = ?',
+        whereArgs: [id],
+      );
+      return txn.delete('habits', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  Future<List<HabitScheduleChange>> getHabitScheduleHistory({
+    int? habitId,
+  }) async {
+    final db = await database;
+    final maps = habitId == null
+        ? await db.query(
+            'habit_schedule_history',
+            orderBy: 'effective_from ASC, id ASC',
+          )
+        : await db.query(
+            'habit_schedule_history',
+            where: 'habit_id = ?',
+            whereArgs: [habitId],
+            orderBy: 'effective_from ASC, id ASC',
+          );
+    return maps.map(HabitScheduleChange.fromMap).toList();
+  }
 
   // ── Projects ──
   Future<int> insertProject(String name) async =>
@@ -349,6 +508,8 @@ class DatabaseHelper {
 
   /// Clears app data and restores default projects inside the caller's transaction.
   static Future<void> resetUserData(DatabaseExecutor txn) async {
+    await txn.delete('journal_drafts');
+    await txn.delete('habit_schedule_history');
     await txn.delete('focus_sessions');
     await txn.delete('habits');
     await txn.delete('tasks');
@@ -359,17 +520,29 @@ class DatabaseHelper {
   }
 
   // ── Journal ──
-  Future<void> insertJournalEntry(JournalEntry j) async {
+  Future<int> insertJournalEntry(JournalEntry j) async {
     final db = await database;
-    await db.insert('journal_entries', j.toMap());
+    return db.insert('journal_entries', j.toMap());
+  }
+
+  Future<JournalEntry?> getJournalEntryById(int id) async {
+    final db = await database;
+    final maps = await db.query(
+      'journal_entries',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (maps.isEmpty) return null;
+    return JournalEntry.fromMap(maps.first);
   }
 
   Future<List<JournalEntry>> getJournalEntriesForDate(DateTime date) async {
     final db = await database;
-    final dateStr = date.toIso8601String().split('T')[0];
+    final dateStr = localDateKey(date);
     final maps = await db.query(
       'journal_entries',
-      where: "timestamp LIKE ?",
+      where: 'timestamp LIKE ?',
       whereArgs: ['$dateStr%'],
       orderBy: 'timestamp DESC',
     );
@@ -378,7 +551,10 @@ class DatabaseHelper {
 
   Future<void> deleteJournalEntry(int id) async {
     final db = await database;
-    await db.delete('journal_entries', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete('journal_drafts', where: 'entry_id = ?', whereArgs: [id]);
+      await txn.delete('journal_entries', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   Future<void> updateJournalEntry(JournalEntry j) async {
@@ -391,12 +567,132 @@ class DatabaseHelper {
     );
   }
 
-  Future<void> upsertJournalEntry(JournalEntry j) async {
+  /// Looks up an explicitly saved Daily Review reflection by local `YYYY-MM-DD`.
+  /// Never infers reflection identity from title or timestamp alone.
+  Future<JournalEntry?> getDailyReflection(String reflectionDate) async {
     final db = await database;
-    final dateStr = j.timestamp.toIso8601String().split('T')[0];
+    final maps = await db.query(
+      'journal_entries',
+      where: 'reflection_date = ?',
+      whereArgs: [reflectionDate],
+      limit: 1,
+    );
+    if (maps.isEmpty) return null;
+    return JournalEntry.fromMap(maps.first);
+  }
+
+  /// Atomically creates or updates the single Daily Review reflection for
+  /// [reflectionDate] (`YYYY-MM-DD`), preserving original ID and timestamp.
+  Future<JournalEntry> saveDailyReflection({
+    required String reflectionDate,
+    required String content,
+    String title = 'Daily reflection',
+    String? mood,
+    Map<String, dynamic>? reflectionSnapshot,
+    DateTime? savedAt,
+  }) async {
+    if (parseLocalDateKey(reflectionDate) == null) {
+      throw ArgumentError.value(
+        reflectionDate,
+        'reflectionDate',
+        'Expected strict YYYY-MM-DD local date key',
+      );
+    }
+    final db = await database;
+    final now = savedAt ?? DateTime.now();
+    return db.transaction((txn) async {
+      final existingRows = await txn.query(
+        'journal_entries',
+        where: 'reflection_date = ?',
+        whereArgs: [reflectionDate],
+        limit: 1,
+      );
+      if (existingRows.isEmpty) {
+        final created = JournalEntry(
+          timestamp: now,
+          title: title,
+          content: content,
+          mood: mood,
+          reflectionDate: reflectionDate,
+          reflectionSnapshot: reflectionSnapshot,
+          updatedAt: now,
+        );
+        final id = await txn.insert('journal_entries', created.toMap());
+        return created.copyWith(id: id);
+      }
+      final existing = JournalEntry.fromMap(existingRows.first);
+      final updated = existing.copyWith(
+        title: title,
+        content: content,
+        mood: mood,
+        reflectionSnapshot: reflectionSnapshot ?? existing.reflectionSnapshot,
+        updatedAt: now,
+      );
+      await txn.update(
+        'journal_entries',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [existing.id],
+      );
+      return updated;
+    });
+  }
+
+  // ── Journal Drafts ──
+  Future<void> saveJournalDraft(JournalDraft draft) async {
+    final db = await database;
+    await db.insert(
+      'journal_drafts',
+      draft.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<JournalDraft?> getJournalDraft(String draftKey) async {
+    final db = await database;
+    final maps = await db.query(
+      'journal_drafts',
+      where: 'draft_key = ?',
+      whereArgs: [draftKey],
+      limit: 1,
+    );
+    if (maps.isEmpty) return null;
+    return JournalDraft.fromMap(maps.first);
+  }
+
+  Future<List<JournalDraft>> getAllJournalDrafts() async {
+    final db = await database;
+    final maps = await db.query('journal_drafts', orderBy: 'updated_at DESC');
+    return maps.map(JournalDraft.fromMap).toList();
+  }
+
+  Future<void> deleteJournalDraft(String draftKey) async {
+    final db = await database;
+    await db.delete(
+      'journal_drafts',
+      where: 'draft_key = ?',
+      whereArgs: [draftKey],
+    );
+  }
+
+  Future<void> upsertJournalEntry(JournalEntry j) async {
+    final reflectionDate = j.reflectionDate;
+    if (reflectionDate != null) {
+      await saveDailyReflection(
+        reflectionDate: reflectionDate,
+        title: j.title,
+        content: j.content,
+        mood: j.mood,
+        reflectionSnapshot: j.reflectionSnapshot,
+        savedAt: j.updatedAt ?? j.timestamp,
+      );
+      return;
+    }
+    final db = await database;
+    final dateStr = localDateKey(j.timestamp);
     final existing = await db.query(
       'journal_entries',
-      where: "timestamp LIKE ? AND title = ?",
+      where: 'timestamp LIKE ? AND title = ? AND reflection_date IS NULL',
       whereArgs: ['$dateStr%', j.title],
     );
     if (existing.isEmpty) {
@@ -413,10 +709,10 @@ class DatabaseHelper {
 
   Future<JournalEntry?> getJournalEntry(DateTime date) async {
     final db = await database;
-    final dateStr = date.toIso8601String().split('T')[0];
+    final dateStr = localDateKey(date);
     final maps = await db.query(
       'journal_entries',
-      where: "timestamp LIKE ?",
+      where: 'timestamp LIKE ?',
       whereArgs: ['$dateStr%'],
       limit: 1,
     );
@@ -429,14 +725,12 @@ class DatabaseHelper {
     int month,
   ) async {
     final db = await database;
-    final firstDay = DateTime(year, month, 1);
-    final lastDay = DateTime(year, month + 1, 0);
-    final startStr = firstDay.toIso8601String().split('T')[0];
-    final endStr = lastDay.toIso8601String().split('T')[0];
+    final startStr = localDateKey(DateTime(year, month, 1));
+    final nextMonthStr = localDateKey(DateTime(year, month + 1, 1));
     final maps = await db.query(
       'journal_entries',
-      where: "timestamp >= ? AND timestamp <= ?",
-      whereArgs: [startStr, '$endStr 23:59:59'],
+      where: 'timestamp >= ? AND timestamp < ?',
+      whereArgs: [startStr, nextMonthStr],
       orderBy: 'timestamp DESC',
     );
     return maps.map((m) => JournalEntry.fromMap(m)).toList();

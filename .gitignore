@@ -53,6 +53,15 @@ ROADMAP.md
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
 
 # Environment files
 .env
@@ -79,9 +88,10 @@ task.md.resolved
 MANUAL_QA_DAY1.md
 WEEK_2_PROGRESS_REPORT.md
 /android/app/build/
-/AGENTS.md
-/PROJECT_DOCUMENTATION.md
+zenit_export_*.json
 /ZENIT_PRO_RELEASE_QA.md
 /ZENIT_IMPLEMENTATION_PLAN.md
 /STAGE_6_QA.md
 /IDEA.md
+/AGENTS.md
+/PROJECT_DOCUMENTATION.md

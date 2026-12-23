@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import '../utils/database_helper.dart';
+import '../../shared/utils/date_utils.dart';
 import '../../features/habit_tracker/models/habit.dart';
 import '../../features/todo/models/task_model.dart';
 import '../../features/calendar_journal/models/journal_entry.dart';
@@ -21,6 +22,32 @@ class DataImportResult {
   });
 }
 
+class BackupPreview {
+  final bool isValid;
+  final String? errorMessage;
+  final String? version;
+  final DateTime? exportedAt;
+  final int projectsCount;
+  final int habitsCount;
+  final int tasksCount;
+  final int journalEntriesCount;
+  final int journalDraftsCount;
+  final int focusSessionsCount;
+
+  const BackupPreview({
+    required this.isValid,
+    this.errorMessage,
+    this.version,
+    this.exportedAt,
+    this.projectsCount = 0,
+    this.habitsCount = 0,
+    this.tasksCount = 0,
+    this.journalEntriesCount = 0,
+    this.journalDraftsCount = 0,
+    this.focusSessionsCount = 0,
+  });
+}
+
 /// Service for exporting and importing all user data.
 class DataExportService {
   static final DataExportService _instance = DataExportService._internal();
@@ -35,25 +62,33 @@ class DataExportService {
 
   final _db = DatabaseHelper();
 
+  static const supportedBackupVersions = {'1.0', '1.1', '1.2', '1.3'};
+
   /// Serializes user data and settings as a UTF-8 JSON backup.
   Future<Uint8List> createJsonBackup({Map<String, dynamic>? settings}) async {
     // Gather all data
     final habits = await _db.getHabits();
+    final habitScheduleHistory = await _db.getHabitScheduleHistory();
     final tasks = await _db.getTasks();
     final projects = await _db.getProjects();
     final journalEntries = await _db.getAllJournalEntries();
+    final journalDrafts = await _db.getAllJournalDrafts();
     final focusSessions = await _db.getFocusSessions();
 
     // Create export object
     final exportData = {
-      'version': '1.2',
+      'version': '1.3',
       'exportedAt': DateTime.now().toIso8601String(),
       'settings': settings ?? <String, dynamic>{},
       'data': {
         'habits': habits.map((h) => h.toMap()).toList(),
+        'habitScheduleHistory': habitScheduleHistory
+            .map((change) => change.toMap())
+            .toList(),
         'tasks': tasks.map((t) => t.toMap()).toList(),
         'projects': projects.map((p) => {'id': p.id, 'name': p.name}).toList(),
         'journalEntries': journalEntries.map((j) => j.toMap()).toList(),
+        'journalDrafts': journalDrafts.map((d) => d.toMap()).toList(),
         'focusSessions': focusSessions
             .map((session) => session.toMap())
             .toList(),
@@ -132,6 +167,7 @@ class DataExportService {
           'is_pinned',
           'completed',
           'created_at',
+          'completed_at',
         ],
         tasks
             .map(
@@ -146,6 +182,7 @@ class DataExportService {
                 t.pinned ? '1' : '0',
                 t.completed ? '1' : '0',
                 t.createdAt.toIso8601String(),
+                t.completedAt?.toIso8601String() ?? '',
               ],
             )
             .toList(),
@@ -197,19 +234,18 @@ class DataExportService {
       );
 
       // Export journal entries
-      final now = DateTime.now();
-      final journalEntries = <JournalEntry>[];
-      for (int i = 0; i < 12; i++) {
-        final date = DateTime(now.year, now.month - i, 1);
-        final entries = await _db.getJournalEntriesForMonth(
-          date.year,
-          date.month,
-        );
-        journalEntries.addAll(entries);
-      }
+      final journalEntries = await _db.getAllJournalEntries();
       await _writeCsvFile(
         '${exportDir.path}/journal_entries.csv',
-        ['id', 'timestamp', 'title', 'content', 'mood'],
+        [
+          'id',
+          'timestamp',
+          'title',
+          'content',
+          'mood',
+          'reflection_date',
+          'updated_at',
+        ],
         journalEntries
             .map(
               (j) => [
@@ -218,6 +254,8 @@ class DataExportService {
                 _escapeCsv(j.title),
                 _escapeCsv(j.content),
                 _escapeCsv(j.mood ?? ''),
+                j.reflectionDate ?? '',
+                j.updatedAt?.toIso8601String() ?? '',
               ],
             )
             .toList(),
@@ -227,6 +265,48 @@ class DataExportService {
     } catch (e) {
       debugPrint('CSV export error: $e');
       return null;
+    }
+  }
+
+  /// Validates a JSON backup file without modifying the database and returns
+  /// metadata and record counts for user confirmation before restore.
+  Future<BackupPreview> inspectJsonBackup(String filePath) async {
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        return const BackupPreview(
+          isValid: false,
+          errorMessage: 'Selected backup file was not found.',
+        );
+      }
+      final decoded = jsonDecode(await file.readAsString());
+      final backup = _parseBackup(decoded);
+      final header = decoded as Map<String, dynamic>;
+      final exportedAtRaw = header['exportedAt']?.toString();
+      return BackupPreview(
+        isValid: true,
+        version: header['version']?.toString(),
+        exportedAt: exportedAtRaw == null
+            ? null
+            : DateTime.tryParse(exportedAtRaw),
+        projectsCount: backup.projects.length,
+        habitsCount: backup.habits.length,
+        tasksCount: backup.tasks.length,
+        journalEntriesCount: backup.journalEntries.length,
+        journalDraftsCount: backup.journalDrafts.length,
+        focusSessionsCount: backup.focusSessions.length,
+      );
+    } on FormatException {
+      return const BackupPreview(
+        isValid: false,
+        errorMessage:
+            'Backup is invalid or unsupported. Existing data was not changed.',
+      );
+    } catch (_) {
+      return const BackupPreview(
+        isValid: false,
+        errorMessage: 'Could not read the selected backup file.',
+      );
     }
   }
 
@@ -268,8 +348,15 @@ class DataExportService {
           projectIdMap[project.id] = id;
         }
 
+        final habitIds = <int>{};
         for (final habit in backup.habits) {
-          await txn.insert('habits', habit.toMap());
+          final id = await txn.insert('habits', habit.toMap());
+          habitIds.add(habit.id ?? id);
+        }
+
+        for (final change in backup.habitScheduleHistory) {
+          if (!habitIds.contains(change.habitId)) continue;
+          await txn.insert('habit_schedule_history', change.toMap());
         }
 
         final taskIds = {for (final task in backup.tasks) task.id};
@@ -283,8 +370,21 @@ class DataExportService {
           });
         }
 
+        final journalIds = <int>{};
         for (final entry in backup.journalEntries) {
-          await txn.insert('journal_entries', entry.toMap());
+          final id = await txn.insert('journal_entries', entry.toMap());
+          journalIds.add(entry.id ?? id);
+        }
+
+        for (final draft in backup.journalDrafts) {
+          final linkedEntryId =
+              draft.entryId != null && journalIds.contains(draft.entryId)
+              ? draft.entryId
+              : null;
+          await txn.insert(
+            'journal_drafts',
+            draft.copyWith(entryId: linkedEntryId).toMap(),
+          );
         }
 
         for (final session in backup.focusSessions) {
@@ -321,14 +421,19 @@ class DataExportService {
   ({
     List<({int id, String name})> projects,
     List<Habit> habits,
+    List<HabitScheduleChange> habitScheduleHistory,
     List<Task> tasks,
     List<JournalEntry> journalEntries,
+    List<JournalDraft> journalDrafts,
     List<FocusSession> focusSessions,
     Map<String, dynamic>? settings,
   })
   _parseBackup(dynamic decoded) {
+    final version = decoded is Map<String, dynamic>
+        ? decoded['version']?.toString()
+        : null;
     if (decoded is! Map<String, dynamic> ||
-        !const {'1.0', '1.1', '1.2'}.contains(decoded['version']?.toString()) ||
+        !supportedBackupVersions.contains(version) ||
         decoded['data'] is! Map<String, dynamic> ||
         (decoded['settings'] != null &&
             decoded['settings'] is! Map<String, dynamic>)) {
@@ -340,6 +445,7 @@ class DataExportService {
       String key,
       T Function(Map<String, dynamic>) parseRow, {
       bool optional = false,
+      bool enforceNumericId = true,
     }) {
       if (optional && !data.containsKey(key)) return [];
       final rows = data[key];
@@ -350,9 +456,11 @@ class DataExportService {
             if (row is! Map<String, dynamic>) {
               throw FormatException('Invalid $key record');
             }
-            final id = row['id'];
-            if (id != null && (id is! int || id <= 0 || !seen.add(id))) {
-              throw FormatException('Invalid or duplicate $key ID');
+            if (enforceNumericId) {
+              final id = row['id'];
+              if (id != null && (id is! int || id <= 0 || !seen.add(id))) {
+                throw FormatException('Invalid or duplicate $key ID');
+              }
             }
             return parseRow(row);
           })
@@ -378,18 +486,57 @@ class DataExportService {
       flag(row, 'reminder_enabled');
       return Habit.fromMap(row);
     });
+    final habitScheduleHistory = collection('habitScheduleHistory', (row) {
+      if (row['habit_id'] is! int || (row['habit_id'] as int) <= 0) {
+        throw const FormatException('Invalid habit schedule habit_id');
+      }
+      return HabitScheduleChange.fromMap(row);
+    }, optional: true);
     final tasks = collection('tasks', (row) {
       if (row['id'] is! int) throw const FormatException('Missing task ID');
       flag(row, 'is_pinned');
       flag(row, 'completed');
       return Task.fromMap(row);
     });
+    final seenReflectionDates = <String>{};
     final journalEntries = collection('journalEntries', (row) {
       if (row['timestamp'] == null && row['date'] == null) {
         throw const FormatException('Missing journal timestamp');
       }
+      final reflectionDate = row['reflection_date'];
+      if (reflectionDate != null) {
+        if (reflectionDate is! String ||
+            parseLocalDateKey(reflectionDate) == null) {
+          throw const FormatException('Invalid reflection_date');
+        }
+        if (!seenReflectionDates.add(reflectionDate)) {
+          throw const FormatException('Duplicate reflection_date');
+        }
+      }
       return JournalEntry.fromMap(row);
     });
+    final seenDraftKeys = <String>{};
+    final journalDrafts = collection(
+      'journalDrafts',
+      (row) {
+        final targetDate = row['target_date'];
+        if (targetDate != null &&
+            (targetDate is! String || parseLocalDateKey(targetDate) == null)) {
+          throw const FormatException('Invalid journal draft target_date');
+        }
+        final entryId = row['entry_id'];
+        if (entryId != null && (entryId is! int || entryId <= 0)) {
+          throw const FormatException('Invalid journal draft entry_id');
+        }
+        final draft = JournalDraft.fromMap(row);
+        if (!seenDraftKeys.add(draft.draftKey)) {
+          throw const FormatException('Duplicate journal draft key');
+        }
+        return draft;
+      },
+      optional: true,
+      enforceNumericId: false,
+    );
     final restoredAt = DateTime.now();
     final focusSessions = collection('focusSessions', (row) {
       final session = FocusSession.fromMap(row);
@@ -401,13 +548,15 @@ class DataExportService {
         updatedAt: restoredAt,
         completedAt: restoredAt,
       );
-    }, optional: decoded['version']?.toString() != '1.2');
+    }, optional: version != '1.2' && version != '1.3');
 
     return (
       projects: projects,
       habits: habits,
+      habitScheduleHistory: habitScheduleHistory,
       tasks: tasks,
       journalEntries: journalEntries,
+      journalDrafts: journalDrafts,
       focusSessions: focusSessions,
       settings: decoded['settings'] as Map<String, dynamic>?,
     );

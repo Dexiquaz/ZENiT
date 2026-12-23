@@ -4,10 +4,9 @@ import '../../../core/utils/database_helper.dart';
 import '../models/focus_session.dart';
 import 'zen_mode_provider.dart';
 
-final recentFocusSessionsProvider = FutureProvider<List<FocusSession>>((
+final allFocusSessionsProvider = FutureProvider<List<FocusSession>>((
   ref,
 ) async {
-  // Refresh when active session milestones change.
   ref.watch(
     zenTimerProvider.select(
       (state) => (
@@ -18,7 +17,12 @@ final recentFocusSessionsProvider = FutureProvider<List<FocusSession>>((
       ),
     ),
   );
+  return DatabaseHelper().getFocusSessions();
+});
 
-  final sessions = await DatabaseHelper().getFocusSessions();
+final recentFocusSessionsProvider = FutureProvider<List<FocusSession>>((
+  ref,
+) async {
+  final sessions = await ref.watch(allFocusSessionsProvider.future);
   return sessions.take(7).toList(growable: false);
 });

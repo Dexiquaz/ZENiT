@@ -1,186 +1,567 @@
 import 'package:flutter/material.dart';
-import '../../../shared/widgets/module_bottom_action.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import '../../../core/providers/settings_provider.dart';
 import '../../../shared/utils/date_utils.dart';
+import '../../../shared/widgets/item_actions.dart';
+import '../../../shared/widgets/module_bottom_action.dart';
 import '../../../shared/widgets/module_state_view.dart';
-import '../providers/journal_provider.dart';
+import '../../todo/providers/todo_provider.dart';
+import '../../zen_mode/providers/focus_history_provider.dart';
 import '../models/journal_entry.dart';
+import '../providers/journal_provider.dart';
+import '../services/journal_lock_service.dart';
+import '../widgets/journal_editor_view.dart';
+import '../widgets/journal_entry_reader_view.dart';
+import '../widgets/journal_insights_sheet.dart';
+import '../widgets/journal_lock_gate.dart';
 
 class CalendarJournalView extends ConsumerStatefulWidget {
   const CalendarJournalView({super.key});
+
   @override
   ConsumerState<CalendarJournalView> createState() =>
       _CalendarJournalViewState();
 }
 
 class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
+  final _searchController = TextEditingController();
   late DateTime _focusedDay;
   late DateTime _selectedDay;
+  bool _monthExpanded = false;
+  bool _filterToSelectedDay = false;
+  String _searchQuery = '';
+  String? _moodFilter;
+  DateTimeRange? _dateRangeFilter;
 
   @override
   void initState() {
     super.initState();
-    _focusedDay = DateTime.now();
-    _selectedDay = DateTime.now();
+    final now = startOfLocalDay(DateTime.now());
+    _focusedDay = now;
+    _selectedDay = now;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool get _hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty ||
+      _moodFilter != null ||
+      _dateRangeFilter != null ||
+      _filterToSelectedDay;
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _moodFilter = null;
+      _dateRangeFilter = null;
+      _filterToSelectedDay = false;
+    });
+  }
+
+  void _jumpToToday() {
+    final today = startOfLocalDay(DateTime.now());
+    setState(() {
+      _focusedDay = today;
+      _selectedDay = today;
+      _filterToSelectedDay = false;
+    });
+    ref.read(selectedDateProvider.notifier).select(today);
+  }
+
+  void _selectDay(DateTime date) {
+    final normalized = startOfLocalDay(date);
+    setState(() {
+      _selectedDay = normalized;
+      _focusedDay = normalized;
+      _filterToSelectedDay = true;
+    });
+    ref.read(selectedDateProvider.notifier).select(normalized);
+  }
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: _dateRangeFilter,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _dateRangeFilter = picked;
+        _filterToSelectedDay = false;
+      });
+    }
+  }
+
+  Future<void> _openEditor({
+    JournalEntry? entry,
+    DateTime? targetDate,
+    String? reflectionDate,
+  }) async {
+    await JournalEditorView.open(
+      context,
+      targetDate: targetDate ?? _selectedDay,
+      existingEntry: entry,
+      reflectionDate: reflectionDate,
+    );
+  }
+
+  Future<void> _openDraft(JournalDraft draft) async {
+    JournalEntry? existing;
+    if (draft.entryId != null) {
+      final all = ref.read(allJournalEntriesProvider).value ?? const [];
+      for (final entry in all) {
+        if (entry.id == draft.entryId) {
+          existing = entry;
+          break;
+        }
+      }
+    }
+    final isReflection = draft.draftKey.startsWith('reflection:');
+    final reflectionDate = isReflection
+        ? draft.draftKey.substring('reflection:'.length)
+        : null;
+    final date =
+        parseLocalDateKey(draft.targetDate) ??
+        existing?.timestamp ??
+        _selectedDay;
+    await _openEditor(
+      entry: existing,
+      targetDate: date,
+      reflectionDate: existing == null ? reflectionDate : null,
+    );
+  }
+
+  List<JournalEntry> _applyFilters(List<JournalEntry> entries) {
+    final query = _searchQuery.trim().toLowerCase();
+    return entries.where((entry) {
+      if (_filterToSelectedDay && !isSameDay(entry.timestamp, _selectedDay)) {
+        return false;
+      }
+      if (_dateRangeFilter != null) {
+        final day = startOfLocalDay(entry.timestamp);
+        final start = startOfLocalDay(_dateRangeFilter!.start);
+        final end = startOfLocalDay(_dateRangeFilter!.end);
+        if (day.isBefore(start) || day.isAfter(end)) return false;
+      }
+      if (_moodFilter != null && entry.mood != _moodFilter) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final title = entry.title.toLowerCase();
+        final content = entry.content.toLowerCase();
+        if (!title.contains(query) && !content.contains(query)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final journalState = ref.watch(journalProvider);
-    final daysWithEntries = ref.watch(
+    final theme = Theme.of(context);
+    final settings = ref.watch(settingsProvider).value;
+    final lockState = ref.watch(journalLockProvider);
+    final lockEnabled = settings?.journalLockEnabled ?? false;
+    final hidePreviews = settings?.journalHidePreviews ?? false;
+
+    if (lockEnabled && !lockState.isUnlocked) {
+      return Scaffold(
+        body: JournalLockGate(
+          onUnlocked: () => ref.invalidate(allJournalEntriesProvider),
+        ),
+      );
+    }
+
+    final allEntriesAsync = ref.watch(allJournalEntriesProvider);
+    final draftsAsync = ref.watch(allJournalDraftsProvider);
+    final daysWithEntriesAsync = ref.watch(
       daysWithEntriesProvider(DateTime(_focusedDay.year, _focusedDay.month)),
     );
-    final isToday = isSameDay(_selectedDay, DateTime.now());
+    final daysWithEntries = daysWithEntriesAsync.value ?? const <int>{};
+    final allEntries = allEntriesAsync.value ?? const <JournalEntry>[];
+    final availableMoods = allEntries
+        .map((e) => e.mood?.trim())
+        .whereType<String>()
+        .where((m) => m.isNotEmpty)
+        .toSet()
+        .toList();
 
     return Scaffold(
-      bottomNavigationBar: isToday
-          ? ModuleBottomAction(
-              onPressed: () => _showAddEntryDialog(context, ref),
-              icon: Icons.add,
-              label: 'New entry',
-            )
-          : null,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Calendar Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    // Month Navigation
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left),
-                          onPressed: () {
-                            setState(() {
-                              _focusedDay = DateTime(
-                                _focusedDay.year,
-                                _focusedDay.month - 1,
-                              );
-                            });
-                          },
+      bottomNavigationBar: ModuleBottomAction(
+        onPressed: () => _openEditor(targetDate: _selectedDay),
+        icon: Icons.add,
+        label: 'New entry',
+      ),
+      body: CustomScrollView(
+        key: const PageStorageKey<String>('journal_timeline_scroll'),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeaderRow(
+                    context,
+                    lockEnabled: lockEnabled,
+                    allEntries: allEntries,
+                  ),
+                  const SizedBox(height: 12),
+                  _buildCalendarCard(context, daysWithEntries),
+                  const SizedBox(height: 14),
+                  _buildSearchAndFilters(context, availableMoods),
+                  const SizedBox(height: 12),
+                  draftsAsync.when(
+                    data: (drafts) {
+                      final nonEmpty = drafts
+                          .where((d) => !d.isEmpty)
+                          .toList(growable: false);
+                      if (nonEmpty.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _DraftsBanner(
+                          drafts: nonEmpty,
+                          onOpenDraft: _openDraft,
                         ),
-                        Text(
-                          '${_getMonthName(_focusedDay.month)} ${_focusedDay.year}',
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                letterSpacing: 0,
+                      );
+                    },
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, __) => const SizedBox.shrink(),
+                  ),
+                  if (_hasActiveFilters)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (_filterToSelectedDay)
+                            InputChip(
+                              label: Text(
+                                DateFormat('MMM d').format(_selectedDay),
                               ),
+                              onDeleted: () =>
+                                  setState(() => _filterToSelectedDay = false),
+                            ),
+                          if (_moodFilter != null)
+                            InputChip(
+                              label: Text(_moodFilter!),
+                              onDeleted: () =>
+                                  setState(() => _moodFilter = null),
+                            ),
+                          if (_dateRangeFilter != null)
+                            InputChip(
+                              label: Text(
+                                '${DateFormat('MMM d').format(_dateRangeFilter!.start)} – ${DateFormat('MMM d').format(_dateRangeFilter!.end)}',
+                              ),
+                              onDeleted: () =>
+                                  setState(() => _dateRangeFilter = null),
+                            ),
+                          TextButton(
+                            onPressed: _clearFilters,
+                            child: const Text('Clear filters'),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          allEntriesAsync.when(
+            data: (entries) {
+              final filtered = _applyFilters(entries);
+              if (filtered.isEmpty) {
+                return SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+                  sliver: SliverToBoxAdapter(
+                    child: ModuleEmptyState(
+                      icon: Icons.menu_book_outlined,
+                      title: _hasActiveFilters
+                          ? 'No matching entries'
+                          : 'No journal entries yet',
+                      subtitle: _hasActiveFilters
+                          ? 'Try clearing a filter or changing your search.'
+                          : 'Tap New entry below to write your first note.',
+                    ),
+                  ),
+                );
+              }
+              final grouped = _groupByLocalDate(filtered);
+              return SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
+                sliver: SliverList.builder(
+                  itemCount: grouped.length,
+                  itemBuilder: (context, index) {
+                    final group = grouped[index];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: index == 0 ? 4 : 18,
+                            bottom: 8,
+                          ),
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              _dayHeaderLabel(group.date),
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right),
-                          onPressed: () {
-                            setState(() {
-                              _focusedDay = DateTime(
-                                _focusedDay.year,
-                                _focusedDay.month + 1,
-                              );
-                            });
-                          },
-                        ),
+                        for (final entry in group.entries)
+                          _JournalEntryCard(
+                            entry: entry,
+                            hidePreview: hidePreviews,
+                            onTap: () =>
+                                JournalEntryReaderView.open(context, entry),
+                            onEdit: () => _openEditor(entry: entry),
+                            onDelete: () async {
+                              if (entry.id != null) {
+                                await ref
+                                    .read(journalProvider.notifier)
+                                    .deleteEntry(entry.id!);
+                              }
+                            },
+                          ),
                       ],
-                    ),
-                    const SizedBox(height: 16),
-                    // Calendar Grid
-                    daysWithEntries.when(
-                      data: (days) => _buildCalendarGrid(days),
-                      loading: () => _buildCalendarGrid({}),
-                      error: (_, __) => _buildCalendarGrid({}),
-                    ),
-                  ],
+                    );
+                  },
+                ),
+              );
+            },
+            loading: () => const SliverPadding(
+              padding: EdgeInsets.all(20),
+              sliver: SliverToBoxAdapter(
+                child: ModuleCardListSkeleton(
+                  itemCount: 3,
+                  shrinkWrap: true,
+                  horizontalPadding: 0,
+                  topPadding: 0,
+                  bottomPadding: 0,
                 ),
               ),
             ),
-            const SizedBox(height: 32),
-            // Entries Section
-            Text(
-              'Entries for ${_getMonthName(_selectedDay.month)} ${_selectedDay.day}',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
+            error: (_, __) => SliverPadding(
+              padding: const EdgeInsets.all(20),
+              sliver: SliverToBoxAdapter(
+                child: ModuleErrorState(
+                  title: 'Could not load journal entries',
+                  subtitle: 'Please try again.',
+                  onRetry: () => ref.invalidate(allJournalEntriesProvider),
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-            journalState.when(
-              data: (entries) {
-                if (entries.isEmpty) {
-                  return const ModuleEmptyState(
-                    icon: Icons.menu_book_outlined,
-                    title: 'No entries for this day',
-                    subtitle: 'Tap New entry to log your day.',
-                  );
-                }
-                return Column(
-                  children: entries
-                      .map((entry) => _EntryCard(entry: entry, ref: ref))
-                      .toList(),
-                );
-              },
-              loading: () => const _JournalEntriesSkeleton(),
-              error: (_, __) => ModuleErrorState(
-                title: 'Could not load journal entries',
-                subtitle: 'Please try selecting the day again.',
-                onRetry: () => ref.invalidate(journalProvider),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderRow(
+    BuildContext context, {
+    required bool lockEnabled,
+    required List<JournalEntry> allEntries,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => setState(() => _monthExpanded = !_monthExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      DateFormat('MMMM yyyy').format(_focusedDay),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _monthExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
               ),
             ),
+          ),
+        ),
+        TextButton(
+          onPressed: _jumpToToday,
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          child: const Text('Today'),
+        ),
+        IconButton(
+          tooltip: 'Journal insights',
+          icon: const Icon(Icons.insights_outlined),
+          onPressed: () {
+            final tasks = ref.read(allTaskListProvider).value ?? const [];
+            final sessions =
+                ref.read(allFocusSessionsProvider).value ?? const [];
+            showJournalInsightsSheet(
+              context,
+              entries: allEntries,
+              tasks: tasks,
+              focusSessions: sessions,
+            );
+          },
+        ),
+        if (lockEnabled)
+          IconButton(
+            tooltip: 'Lock journal now',
+            icon: const Icon(Icons.lock_outline_rounded),
+            onPressed: () => ref.read(journalLockProvider.notifier).lockNow(),
+          ),
+        IconButton(
+          tooltip: 'Journal privacy',
+          icon: const Icon(Icons.shield_outlined),
+          onPressed: () => showJournalPrivacySheet(context, ref),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCalendarCard(BuildContext context, Set<int> daysWithEntries) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        child: Column(
+          children: [
+            if (_monthExpanded)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    tooltip: 'Previous month',
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: () => setState(() {
+                      _focusedDay = DateTime(
+                        _focusedDay.year,
+                        _focusedDay.month - 1,
+                      );
+                    }),
+                  ),
+                  Text(
+                    DateFormat('MMM yyyy').format(_focusedDay),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Next month',
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: () => setState(() {
+                      _focusedDay = DateTime(
+                        _focusedDay.year,
+                        _focusedDay.month + 1,
+                      );
+                    }),
+                  ),
+                ],
+              ),
+            _monthExpanded
+                ? _buildMonthGrid(context, daysWithEntries)
+                : _buildWeekStrip(context, daysWithEntries),
           ],
         ),
       ),
     );
   }
 
-  String _getMonthName(int month) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return months[month - 1];
+  Widget _buildWeekStrip(BuildContext context, Set<int> daysWithEntries) {
+    final weekStart = _selectedDay.subtract(
+      Duration(days: _selectedDay.weekday - DateTime.monday),
+    );
+    final days = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Previous week',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.chevron_left, size: 20),
+          onPressed: () {
+            final prev = _selectedDay.subtract(const Duration(days: 7));
+            setState(() {
+              _selectedDay = prev;
+              _focusedDay = prev;
+            });
+            ref.read(selectedDateProvider.notifier).select(prev);
+          },
+        ),
+        for (final date in days)
+          Expanded(
+            child: _DayCell(
+              date: date,
+              weekdayLabel: DateFormat('E').format(date).substring(0, 1),
+              isSelected: isSameDay(date, _selectedDay),
+              isToday: isSameDay(date, DateTime.now()),
+              hasEntries:
+                  date.year == _focusedDay.year &&
+                  date.month == _focusedDay.month &&
+                  daysWithEntries.contains(date.day),
+              onTap: () => _selectDay(date),
+            ),
+          ),
+        IconButton(
+          tooltip: 'Next week',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.chevron_right, size: 20),
+          onPressed: () {
+            final next = _selectedDay.add(const Duration(days: 7));
+            setState(() {
+              _selectedDay = next;
+              _focusedDay = next;
+            });
+            ref.read(selectedDateProvider.notifier).select(next);
+          },
+        ),
+      ],
+    );
   }
 
-  Widget _buildCalendarGrid(Set<int> daysWithEntries) {
+  Widget _buildMonthGrid(BuildContext context, Set<int> daysWithEntries) {
+    final theme = Theme.of(context);
     final firstDay = DateTime(_focusedDay.year, _focusedDay.month, 1);
-    final lastDay = DateTime(_focusedDay.year, _focusedDay.month + 1, 0);
-    final firstDayOfWeek = firstDay.weekday - 1; // 0 = Monday
-    final daysInMonth = lastDay.day;
-
-    final days = List.generate(42, (index) {
-      if (index < firstDayOfWeek || index >= firstDayOfWeek + daysInMonth) {
-        return null;
-      }
-      return index - firstDayOfWeek + 1;
-    });
+    final daysInMonth = DateTime(_focusedDay.year, _focusedDay.month + 1, 0).day;
+    final leadingBlanks = firstDay.weekday - 1;
+    final totalCells = ((leadingBlanks + daysInMonth + 6) ~/ 7) * 7;
 
     return Column(
       children: [
-        // Day headers
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
               .map(
-                (day) => Expanded(
+                (label) => Expanded(
                   child: Center(
                     child: Text(
-                      day,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
-                        fontSize: 12,
                       ),
                     ),
                   ),
@@ -188,241 +569,208 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
               )
               .toList(),
         ),
-        const SizedBox(height: 12),
-        // Calendar days
-        GridView.count(
-          crossAxisCount: 7,
+        const SizedBox(height: 8),
+        GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          children: days.map((day) {
-            if (day == null) {
-              return const SizedBox();
+          itemCount: totalCells,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 4,
+            crossAxisSpacing: 4,
+          ),
+          itemBuilder: (context, index) {
+            if (index < leadingBlanks || index >= leadingBlanks + daysInMonth) {
+              return const SizedBox.shrink();
             }
+            final day = index - leadingBlanks + 1;
             final date = DateTime(_focusedDay.year, _focusedDay.month, day);
-            final isSelected = isSameDay(date, _selectedDay);
-            final isToday = isSameDay(date, DateTime.now());
-
-            return GestureDetector(
-              onTap: () {
-                setState(() {
-                  _selectedDay = date;
-                });
-                ref.read(selectedDateProvider.notifier).select(date);
-              },
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: isSelected && !isToday
-                      ? Border.all(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 2,
-                        )
-                      : null,
-                  color: isToday && isSelected
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Text(
-                      day.toString(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: isToday && isSelected
-                            ? Theme.of(context).colorScheme.onPrimary
-                            : isToday && !isSelected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurface,
-                        fontWeight: isSelected || isToday
-                            ? FontWeight.w600
-                            : FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                    // Blue dot indicator (shown if has entries)
-                    if (daysWithEntries.contains(day))
-                      Positioned(
-                        bottom: 2,
-                        child: Container(
-                          width: 4,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: 0.8),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+            return _DayCell(
+              date: date,
+              isSelected: isSameDay(date, _selectedDay),
+              isToday: isSameDay(date, DateTime.now()),
+              hasEntries: daysWithEntries.contains(day),
+              onTap: () => _selectDay(date),
             );
-          }).toList(),
+          },
         ),
       ],
     );
   }
 
-  void _showAddEntryDialog(BuildContext context, WidgetRef ref) {
-    final titleController = TextEditingController();
-    final contentController = TextEditingController();
-    String selectedMood = '😊';
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'New entry',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 24),
-                  // Mood selector
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children:
-                        [
-                              // Happy/Positive
-                              '😊', '😄', '🥰', '✨', '🌟',
-                              // Calm/Meditative
-                              '🧘', '😌', '🌙', '☮️',
-                              // Tired/Rest
-                              '😴', '🥱', '🛌',
-                              // Active/Productive
-                              '💪', '🎯', '🔥', '⚡', '🚀',
-                              // Social
-                              '👥', '💬', '🎉', '❤️',
-                              // Creative
-                              '🎨', '✍️', '💡', '📝',
-                              // Nature/Mindful
-                              '🌱', '🌻', '🌈', '🍃',
-                              // Daily
-                              '☕', '📚', '🎵', '🎮',
-                            ]
-                            .map(
-                              (mood) => FilterChip(
-                                label: Text(
-                                  mood,
-                                  style: Theme.of(ctx).textTheme.titleMedium
-                                      ?.copyWith(fontSize: 16),
-                                ),
-                                selected: selectedMood == mood,
-                                onSelected: (selected) {
-                                  if (selected) setS(() => selectedMood = mood);
-                                },
-                                showCheckmark: false,
-                              ),
-                            )
-                            .toList()
-                          ..add(
-                            FilterChip(
-                              label: const Text('Custom'),
-                              selected: false,
-                              onSelected: (_) {
-                                showDialog(
-                                  context: ctx,
-                                  builder: (dialogCtx) {
-                                    final controller = TextEditingController();
-                                    return AlertDialog(
-                                      title: const Text('Custom emoji'),
-                                      content: TextField(
-                                        controller: controller,
-                                        decoration: const InputDecoration(
-                                          hintText: 'Enter any emoji',
-                                          border: OutlineInputBorder(),
-                                        ),
-                                        maxLength: 2,
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(dialogCtx),
-                                          child: const Text('Cancel'),
-                                        ),
-                                        TextButton(
-                                          onPressed: () {
-                                            if (controller.text.isNotEmpty) {
-                                              setS(
-                                                () => selectedMood =
-                                                    controller.text,
-                                              );
-                                              Navigator.pop(dialogCtx);
-                                            }
-                                          },
-                                          child: const Text('Set'),
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                );
-                              },
-                              showCheckmark: false,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Show selected mood
-                  if (selectedMood.isNotEmpty)
-                    Text(
-                      'Selected: $selectedMood',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      textAlign: TextAlign.center,
+  Widget _buildSearchAndFilters(
+    BuildContext context,
+    List<String> availableMoods,
+  ) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _searchQuery = value),
+            decoration: InputDecoration(
+              hintText: 'Search titles and notes',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
                     ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Title',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: contentController,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Content',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  FilledButton(
-                    onPressed: () {
-                      if (titleController.text.isNotEmpty) {
-                        ref
-                            .read(journalProvider.notifier)
-                            .addEntry(
-                              titleController.text,
-                              contentController.text,
-                              mood: selectedMood,
-                            );
-                        Navigator.pop(ctx);
-                      }
-                    },
-                    child: const Text('Save entry'),
-                  ),
-                  const SizedBox(height: 32),
-                ],
-              ),
+              isDense: true,
             ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.outlined(
+          tooltip: 'Filter by date range',
+          icon: Icon(
+            Icons.date_range_outlined,
+            color: _dateRangeFilter != null
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
+          onPressed: _pickDateRange,
+        ),
+        if (availableMoods.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          PopupMenuButton<String?>(
+            tooltip: 'Filter by mood',
+            icon: Text(
+              _moodFilter ?? '🙂',
+              style: const TextStyle(fontSize: 18),
+            ),
+            onSelected: (value) => setState(() => _moodFilter = value),
+            itemBuilder: (_) => [
+              const PopupMenuItem<String?>(
+                value: null,
+                child: Text('All moods'),
+              ),
+              for (final mood in availableMoods)
+                PopupMenuItem<String?>(value: mood, child: Text(mood)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<({DateTime date, List<JournalEntry> entries})> _groupByLocalDate(
+    List<JournalEntry> entries,
+  ) {
+    final map = <String, List<JournalEntry>>{};
+    for (final entry in entries) {
+      final key = localDateKey(entry.timestamp);
+      map.putIfAbsent(key, () => []).add(entry);
+    }
+    final keys = map.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [
+      for (final key in keys)
+        (
+          date: parseLocalDateKey(key) ?? DateTime.now(),
+          entries: map[key]!
+            ..sort((a, b) => b.timestamp.compareTo(a.timestamp)),
+        ),
+    ];
+  }
+
+  String _dayHeaderLabel(DateTime date) {
+    final today = startOfLocalDay(DateTime.now());
+    if (isSameDay(date, today)) {
+      return 'Today · ${DateFormat('MMM d').format(date)}';
+    }
+    if (isSameDay(date, today.subtract(const Duration(days: 1)))) {
+      return 'Yesterday · ${DateFormat('MMM d').format(date)}';
+    }
+    return DateFormat('EEEE, MMM d, y').format(date);
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  final DateTime date;
+  final String? weekdayLabel;
+  final bool isSelected;
+  final bool isToday;
+  final bool hasEntries;
+  final VoidCallback onTap;
+
+  const _DayCell({
+    required this.date,
+    this.weekdayLabel,
+    required this.isSelected,
+    required this.isToday,
+    required this.hasEntries,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label =
+        '${DateFormat('EEE, MMM d').format(date)}${hasEntries ? ', has entries' : ''}';
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: isToday && isSelected
+                ? theme.colorScheme.primary
+                : (isSelected
+                      ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                      : null),
+            border: isSelected && !isToday
+                ? Border.all(color: theme.colorScheme.primary, width: 1.5)
+                : null,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (weekdayLabel != null)
+                Text(
+                  weekdayLabel!,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    color: isToday && isSelected
+                        ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              Text(
+                '${date.day}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: isToday && isSelected
+                      ? theme.colorScheme.onPrimary
+                      : (isToday
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurface),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hasEntries
+                      ? (isToday && isSelected
+                            ? theme.colorScheme.onPrimary
+                            : theme.colorScheme.primary)
+                      : Colors.transparent,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -430,187 +778,71 @@ class _CalendarJournalViewState extends ConsumerState<CalendarJournalView> {
   }
 }
 
-// Standalone function for editing journal entries (can be called from any widget)
-void _showEditEntryDialog(
-  BuildContext context,
-  WidgetRef ref,
-  JournalEntry entry,
-) {
-  final titleController = TextEditingController(text: entry.title);
-  final contentController = TextEditingController(text: entry.content);
-  String selectedMood = entry.mood ?? '😊';
+class _DraftsBanner extends StatelessWidget {
+  final List<JournalDraft> drafts;
+  final ValueChanged<JournalDraft> onOpenDraft;
 
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setS) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Edit entry',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 24),
-                // Mood selector
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children:
-                      [
-                            // Happy/Positive
-                            '😊', '😄', '🥰', '✨',
-                            // Calm/Meditative
-                            '🧘', '😌',
-                            // Tired/Rest
-                            '😴', '🥱', '🛌',
-                            // Active/Productive
-                            '💪', '🎯', '🔥', '⚡',
-                            // Social
-                            '👥', '💬', '🎉', '❤️',
-                            // Creative
-                            '🎨', '✍️', '💡', '📝',
-                            // Nature/Mindful
-                            '🌱', '🌻',
-                            // Daily
-                            '☕', '📚', '🎵', '🎮',
-                          ]
-                          .map(
-                            (mood) => FilterChip(
-                              label: Text(
-                                mood,
-                                style: Theme.of(
-                                  ctx,
-                                ).textTheme.titleMedium?.copyWith(fontSize: 16),
-                              ),
-                              selected: selectedMood == mood,
-                              onSelected: (selected) {
-                                if (selected) setS(() => selectedMood = mood);
-                              },
-                              showCheckmark: false,
-                            ),
-                          )
-                          .toList()
-                        ..add(
-                          FilterChip(
-                            label: const Text('Custom'),
-                            selected: false,
-                            onSelected: (_) {
-                              showDialog(
-                                context: context,
-                                builder: (dialogCtx) {
-                                  final controller = TextEditingController();
-                                  return AlertDialog(
-                                    title: const Text('Custom emoji'),
-                                    content: TextField(
-                                      controller: controller,
-                                      decoration: const InputDecoration(
-                                        hintText: 'Enter any emoji',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      maxLength: 2,
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(dialogCtx),
-                                        child: const Text('Cancel'),
-                                      ),
-                                      TextButton(
-                                        onPressed: () {
-                                          if (controller.text.isNotEmpty) {
-                                            setS(
-                                              () => selectedMood =
-                                                  controller.text,
-                                            );
-                                            Navigator.pop(dialogCtx);
-                                          }
-                                        },
-                                        child: const Text('Set'),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              );
-                            },
-                            showCheckmark: false,
-                          ),
-                        ),
-                ),
-                const SizedBox(height: 16),
-                // Show selected mood
-                if (selectedMood.isNotEmpty)
-                  Text(
-                    'Selected: $selectedMood',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Title',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: contentController,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Content',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                FilledButton(
-                  onPressed: () {
-                    if (titleController.text.isNotEmpty) {
-                      final updatedEntry = entry.copyWith(
-                        title: titleController.text,
-                        content: contentController.text,
-                        mood: selectedMood,
-                      );
-                      ref
-                          .read(journalProvider.notifier)
-                          .updateEntry(updatedEntry);
-                      Navigator.pop(ctx);
-                    }
-                  },
-                  child: const Text('Update entry'),
-                ),
-                const SizedBox(height: 32),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _EntryCard extends StatelessWidget {
-  final JournalEntry entry;
-  final WidgetRef ref;
-
-  const _EntryCard({required this.entry, required this.ref});
+  const _DraftsBanner({required this.drafts, required this.onOpenDraft});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final first = drafts.first;
+    final count = drafts.length;
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: () => _showEntryOptions(context),
-        borderRadius: BorderRadius.circular(12),
+      elevation: 0,
+      color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.35),
+      child: ListTile(
+        dense: true,
+        leading: const Icon(Icons.edit_note_outlined),
+        title: Text(
+          count == 1 ? '1 unsaved draft' : '$count unsaved drafts',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          first.title.trim().isNotEmpty ? first.title : 'Tap to continue writing',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => onOpenDraft(first),
+      ),
+    );
+  }
+}
+
+class _JournalEntryCard extends StatelessWidget {
+  final JournalEntry entry;
+  final bool hidePreview;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final Future<void> Function() onDelete;
+
+  const _JournalEntryCard({
+    required this.entry,
+    required this.hidePreview,
+    required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final displayTitle = entry.title.trim().isNotEmpty
+        ? entry.title.trim()
+        : (entry.isDailyReflection ? 'Daily reflection' : 'Untitled note');
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: ItemActionSurface(
+        title: displayTitle,
+        itemName: 'entry',
+        onTap: onTap,
+        onEdit: onEdit,
+        onDelete: onDelete,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -618,129 +850,56 @@ class _EntryCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    entry.mood ?? '📝',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(width: 12),
+                  if (entry.mood != null && entry.mood!.isNotEmpty) ...[
+                    Text(
+                      entry.mood!,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.title,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          _formatTime(entry.timestamp),
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ],
+                    child: Text(
+                      displayTitle,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (entry.isDailyReflection) ...[
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.nightlight_outlined,
+                      size: 16,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  Text(
+                    DateFormat('HH:mm').format(entry.timestamp),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
-              if (entry.content.isNotEmpty) ...[
+              if (entry.content.trim().isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
-                  entry.content,
+                  hidePreview
+                      ? 'Preview hidden. Tap to read.'
+                      : entry.content.trim(),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyLarge,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontStyle: hidePreview ? FontStyle.italic : null,
+                  ),
                 ),
               ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showEntryOptions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('Edit entry'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showEditEntryDialog(context, ref, entry);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete),
-              title: const Text('Delete entry'),
-              onTap: () {
-                Navigator.pop(ctx);
-                ref.read(journalProvider.notifier).deleteEntry(entry.id ?? 0);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
-}
-
-class _JournalEntriesSkeleton extends StatelessWidget {
-  const _JournalEntriesSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: const [
-        _JournalEntrySkeletonCard(),
-        _JournalEntrySkeletonCard(),
-        _JournalEntrySkeletonCard(),
-      ],
-    );
-  }
-}
-
-class _JournalEntrySkeletonCard extends StatelessWidget {
-  const _JournalEntrySkeletonCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Row(
-              children: [
-                ModuleSkeletonBlock(width: 28, height: 28, radius: 14),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ModuleSkeletonBlock(height: 14, radius: 7),
-                      SizedBox(height: 8),
-                      ModuleSkeletonBlock(width: 72, height: 10, radius: 5),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 12),
-            ModuleSkeletonBlock(height: 12, radius: 6),
-            SizedBox(height: 8),
-            ModuleSkeletonBlock(width: 220, height: 12, radius: 6),
-          ],
         ),
       ),
     );

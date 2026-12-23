@@ -38,12 +38,12 @@ void main() {
       final upgraded = await databaseFactoryFfi.openDatabase(
         databasePath,
         options: OpenDatabaseOptions(
-          version: 9,
+          version: DatabaseHelper.schemaVersion,
           onUpgrade: DatabaseHelper.upgradeSchema,
         ),
       );
       addTearDown(upgraded.close);
-      expect(await upgraded.getVersion(), 9);
+      expect(await upgraded.getVersion(), DatabaseHelper.schemaVersion);
       expect(await upgraded.query('journal_entries'), [
         {
           'id': 42,
@@ -51,6 +51,9 @@ void main() {
           'title': entry['title'],
           'content': entry['content'],
           'mood': entry['mood'],
+          'reflection_date': null,
+          'reflection_snapshot': null,
+          'updated_at': null,
         },
       ]);
       await upgraded.insert('journal_entries', {

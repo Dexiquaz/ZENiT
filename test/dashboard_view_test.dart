@@ -94,6 +94,13 @@ void main() {
     expect(find.text('Your priorities'), findsOneWidget);
     expect(find.text('Today’s habits'), findsOneWidget);
     expect(find.text('Next focus sprint'), findsOneWidget);
-    expect(find.text('Evening review'), findsOneWidget);
+    expect(find.text('Evening review'), findsNothing);
+    final review = find.text('View daily review');
+    expect(review, findsOneWidget);
+    final semantics = tester.getSemantics(review);
+    expect(semantics, containsSemantics(isButton: true, hasTapAction: true));
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily review'), findsOneWidget);
   });
 }

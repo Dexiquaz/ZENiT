@@ -11,7 +11,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/widget_bridge_service.dart';
 import 'core/theme/app_theme.dart';
-import 'features/settings/views/settings_view.dart';
 import 'core/providers/pro_access_provider.dart';
 import 'core/providers/settings_provider.dart';
 import 'shared/widgets/app_shell.dart';
@@ -22,6 +21,7 @@ import 'features/habit_tracker/views/habit_tracker_view.dart';
 import 'features/todo/views/todo_view.dart';
 import 'features/todo/models/task_model.dart';
 import 'features/todo/providers/todo_provider.dart';
+import 'features/calendar_journal/services/journal_lock_service.dart';
 import 'features/calendar_journal/views/calendar_journal_view.dart';
 import 'features/pro/views/pro_view.dart';
 import 'features/onboarding/views/onboarding_view.dart';
@@ -126,10 +126,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/settings',
         builder: (context, state) => Scaffold(
           appBar: AppBar(
-            title: const Text('Settings'),
-            leading: BackButton(onPressed: () => context.pop()),
+            title: const Text('More'),
+            leading: BackButton(
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/');
+                }
+              },
+            ),
           ),
-          body: const SettingsView(),
+          body: const MoreView(),
         ),
       ),
       GoRoute(
@@ -244,6 +252,15 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final lockNotifier = ref.read(journalLockProvider.notifier);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      lockNotifier.onAppBackgrounded();
+    } else if (state == AppLifecycleState.resumed) {
+      lockNotifier.onAppResumed();
+      unawaited(ref.read(zenTimerProvider.notifier).reconcileIfRunning());
+    }
+
     if (!(Platform.isAndroid || Platform.isIOS)) {
       return;
     }
@@ -275,7 +292,7 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
       final tasks = taskState.hasValue ? taskState.value! : <Task>[];
       final widgetGateAllowed = ref
           .read(proAccessProvider.notifier)
-          .ambientViewDecision()
+          .widgetsDecision()
           .allowed;
 
       await WidgetBridgeService.syncFromState(
@@ -301,7 +318,16 @@ class _ZenitAppState extends ConsumerState<ZenitApp>
           title: 'ZENiT',
           theme: AppTheme.premiumLight,
           darkTheme: AppTheme.premiumDark,
-          themeMode: ThemeMode.dark,
+          themeMode: s.themeMode.themeMode,
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(
+                disableAnimations: media.disableAnimations || s.reducedMotion,
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           routerConfig: ref.watch(routerProvider),
         );
       },

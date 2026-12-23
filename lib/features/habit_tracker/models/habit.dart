@@ -115,3 +115,49 @@ class Habit {
 
       static const _unset = Object();
 }
+
+/// Records a habit's recurrence schedule from [effectiveFrom] onward so
+/// historical views never assume a past schedule for edited habits.
+class HabitScheduleChange {
+  final int? id;
+  final int habitId;
+  final HabitRecurrence recurrence;
+  final int? reminderWeekday;
+  final int? reminderDayOfMonth;
+  final DateTime effectiveFrom;
+
+  const HabitScheduleChange({
+    this.id,
+    required this.habitId,
+    required this.recurrence,
+    this.reminderWeekday,
+    this.reminderDayOfMonth,
+    required this.effectiveFrom,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'habit_id': habitId,
+    'recurrence': recurrence.index,
+    'reminder_weekday': reminderWeekday,
+    'reminder_day_of_month': reminderDayOfMonth,
+    'effective_from': effectiveFrom.toIso8601String(),
+  };
+
+  factory HabitScheduleChange.fromMap(Map<String, dynamic> map) {
+    final recurrenceIndex = map['recurrence'] as int?;
+    if (recurrenceIndex == null ||
+        recurrenceIndex < 0 ||
+        recurrenceIndex >= HabitRecurrence.values.length) {
+      throw const FormatException('Invalid habit schedule recurrence');
+    }
+    return HabitScheduleChange(
+      id: map['id'] as int?,
+      habitId: map['habit_id'] as int,
+      recurrence: HabitRecurrence.values[recurrenceIndex],
+      reminderWeekday: map['reminder_weekday'] as int?,
+      reminderDayOfMonth: map['reminder_day_of_month'] as int?,
+      effectiveFrom: DateTime.parse(map['effective_from'] as String),
+    );
+  }
+}
